@@ -10,6 +10,10 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 
+import {
+  clearAllConsultDrafts,
+  purgeLegacyLocalDrafts,
+} from "@/features/doctor-console/draftStorage";
 import { setUnauthorizedHandler } from "@/lib/api";
 
 import {
@@ -101,7 +105,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeClinic, setActiveClinic] = useState<ActiveClinic | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  useEffect(() => {
+    purgeLegacyLocalDrafts();
+  }, []);
+
   const clearAuth = useCallback(() => {
+    clearAllConsultDrafts();
     setUser(null);
     setMemberships([]);
     setActiveClinic(null);
@@ -205,6 +214,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const switchClinic = useCallback(async (clinicId: string) => {
     const data = await switchClinicRequest(clinicId);
+    clearAllConsultDrafts();
     applyAuthResponse(data, setUser, setMemberships, setActiveClinic);
     return homePathForRoles(data.roles);
   }, []);

@@ -9,7 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { useActiveClinic } from "@/features/auth/AuthProvider";
+import { useActiveClinic, useAuth } from "@/features/auth/AuthProvider";
 
 import {
   callNext,
@@ -23,6 +23,7 @@ import {
   type ConsultationVisit,
   type DoctorAppointment,
 } from "./api";
+import { loadDraft, removeDraft, saveDraft } from "./draftStorage";
 import { PinnedNoteCard } from "./PinnedNoteCard";
 
 type Props = {
@@ -74,14 +75,11 @@ function ageFromDob(dob: string | null | undefined): number | null {
   return age >= 0 && age < 130 ? age : null;
 }
 
-function draftStorageKey(appointmentId: string): string {
-  return `cqc:consult:${appointmentId}`;
-}
-
 export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const { id: clinicId } = useActiveClinic();
+  const userId = useAuth().user?.userId ?? null;
 
   const [activeId, setActiveId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>({ notes: "", lines: [] });
@@ -143,28 +141,15 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
     setHistoryOpen(false);
     setDirty(false);
 
-    let restored: Draft | null = null;
-    try {
-      const raw = localStorage.getItem(draftStorageKey(context.appointmentId));
-      if (raw) restored = JSON.parse(raw) as Draft;
-    } catch {
-      restored = null;
-    }
+    const restored = loadDraft<Draft>(userId, context.appointmentId);
     setDraft(restored ?? draftFromVisit(context.visit));
-  }, [consultationQuery.data]);
+  }, [consultationQuery.data, userId]);
 
   const persistDraft = (next: Draft) => {
     setDraft(next);
     setDirty(true);
     if (resolvedActiveId) {
-      try {
-        localStorage.setItem(
-          draftStorageKey(resolvedActiveId),
-          JSON.stringify(next),
-        );
-      } catch {
-        /* storage full or unavailable — the in-memory draft still holds */
-      }
+      saveDraft(userId, resolvedActiveId, next);
     }
   };
 
@@ -184,11 +169,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
     onSuccess: async (_visit, appointmentId) => {
       setActionError(null);
       setDirty(false);
-      try {
-        localStorage.removeItem(draftStorageKey(appointmentId));
-      } catch {
-        /* ignore */
-      }
+      removeDraft(userId, appointmentId);
       await queryClient.invalidateQueries({
         queryKey: ["consultation", appointmentId],
       });
