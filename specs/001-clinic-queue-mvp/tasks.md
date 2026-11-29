@@ -349,9 +349,12 @@ corresponding parts of the base spec.
 
 ## Phase 15: Launch Readiness (first clinic go-live)
 
-- [ ] T101 Add web lint, typecheck, unit tests and Playwright E2E to CI (`.github/workflows/ci.yml` runs only `dotnet test`)
+- [ ] T111 **Security blocker (high):** a clinic must not activate/claim an offline identity that also belongs to another clinic (cross-tenant account takeover via `activate-access`)
+- [X] T112 **Security blocker (medium):** consultation drafts must not persist in `localStorage`; user-scoped `sessionStorage`, purged on sign-out and clinic switch (keeps FR-133)
+- [X] T101 Add web lint, typecheck, unit tests and Playwright E2E to CI (`.github/workflows/ci.yml` runs only `dotnet test`)
 - [ ] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
-- [ ] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
+- [X] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
+- [ ] T113 Fix `npm audit` vulnerabilities in web dependencies
 - [ ] T104 Privacy Policy + Terms (health data) shown and accepted at registration
 - [ ] T105 Exception tracking (Sentry or equivalent) for API and web
 - [ ] T106 New-clinic onboarding wizard (QR generation already exists in owner settings)
