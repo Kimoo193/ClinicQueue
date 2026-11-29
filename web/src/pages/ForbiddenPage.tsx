@@ -19,7 +19,7 @@ export function ForbiddenPage() {
 
   const onSwitchClinic = async (clinicId: string) => {
     const homePath = await switchClinic(clinicId);
-    navigate(homePath || homePathForRoles(activeClinic?.roles ?? []), {
+    void navigate(homePath || homePathForRoles(activeClinic?.roles ?? []), {
       replace: true,
     });
   };

@@ -40,7 +40,7 @@ export function AppHeader({ navRoles }: AppHeaderProps) {
       return;
     }
     const homePath = await switchClinic(clinicId);
-    navigate(homePath, { replace: true });
+    void navigate(homePath, { replace: true });
   };
 
   return (

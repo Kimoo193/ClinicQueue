@@ -31,7 +31,7 @@ export function ChooseClinicPage() {
   useEffect(() => {
     if (isLoading || !user) return;
     if (uniqueClinics.length === 0) {
-      navigate("/find-clinic", { replace: true });
+      void navigate("/find-clinic", { replace: true });
       return;
     }
     if (uniqueClinics.length === 1 && !activeClinic) {
@@ -39,7 +39,7 @@ export function ChooseClinicPage() {
       setPending(true);
       void switchClinic(only.clinicId)
         .then((homePath) => {
-          navigate(returnTo ?? homePath, { replace: true });
+          void navigate(returnTo ?? homePath, { replace: true });
         })
         .catch((err: unknown) => {
           setError(
@@ -81,7 +81,7 @@ export function ChooseClinicPage() {
     try {
       const homePath = await switchClinic(clinicId);
       const roles = rolesInClinic(memberships, clinicId);
-      navigate(returnTo ?? homePathForRoles(roles) ?? homePath, {
+      void navigate(returnTo ?? homePathForRoles(roles) ?? homePath, {
         replace: true,
       });
     } catch (err) {

@@ -17,13 +17,13 @@ export const accounts = {
 } as const;
 
 /** Force English UI before any navigation (app defaults to Arabic). */
-export async function useEnglish(page: Page): Promise<void> {
+export async function switchToEnglish(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("i18nextLng", "en");
   });
 }
 
-export async function useArabic(page: Page): Promise<void> {
+export async function switchToArabic(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("i18nextLng", "ar");
   });
@@ -54,9 +54,9 @@ export async function loginAs(
   options?: { expectChooseClinic?: boolean; arabic?: boolean },
 ): Promise<void> {
   if (options?.arabic) {
-    await useArabic(page);
+    await switchToArabic(page);
   } else {
-    await useEnglish(page);
+    await switchToEnglish(page);
   }
   await page.goto("/login");
   // Ensure English even if detector lagged: toggle when dir is still rtl.

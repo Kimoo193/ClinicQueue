@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -28,7 +28,7 @@ export function FindClinicPage() {
     return <Navigate to="/login" replace />;
   }
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
     setError(null);
     const normalized = slug.trim().toLowerCase();
@@ -36,7 +36,7 @@ export function FindClinicPage() {
       setError(t("auth.findClinicSlugRequired"));
       return;
     }
-    navigate(`/r/${encodeURIComponent(normalized)}`);
+    void navigate(`/r/${encodeURIComponent(normalized)}`);
   };
 
   return (
@@ -57,7 +57,7 @@ export function FindClinicPage() {
           <input
             type="text"
             value={slug}
-            onChange={(e) => setSlug(e.target.value)}
+            onChange={(e) => { setSlug(e.target.value); }}
             className="cq-field"
             autoComplete="off"
             placeholder={t("auth.findClinicSlugPlaceholder")}

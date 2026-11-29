@@ -4,7 +4,7 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
+  type SyntheticEvent,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -82,7 +82,7 @@ export function OwnerReportsPage() {
       setInviteName("");
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const revokeMutation = useMutation({
@@ -93,10 +93,10 @@ export function OwnerReportsPage() {
       setRevokeTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
-  const onInvite = (event: FormEvent) => {
+  const onInvite = (event: SyntheticEvent) => {
     event.preventDefault();
     inviteMutation.mutate();
   };
@@ -187,7 +187,7 @@ export function OwnerReportsPage() {
               <input
                 type="date"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={(e) => { setFrom(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -196,7 +196,7 @@ export function OwnerReportsPage() {
               <input
                 type="date"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => { setTo(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -205,7 +205,7 @@ export function OwnerReportsPage() {
               <select
                 value={period}
                 onChange={(e) =>
-                  setPeriod(e.target.value as "daily" | "weekly" | "monthly")
+                  { setPeriod(e.target.value as "daily" | "weekly" | "monthly"); }
                 }
                 className="cq-field"
               >
@@ -384,7 +384,7 @@ export function OwnerReportsPage() {
                 required
                 autoComplete="email"
                 value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
+                onChange={(e) => { setInviteEmail(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -394,7 +394,7 @@ export function OwnerReportsPage() {
                 required
                 autoComplete="name"
                 value={inviteName}
-                onChange={(e) => setInviteName(e.target.value)}
+                onChange={(e) => { setInviteName(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -437,10 +437,10 @@ export function OwnerReportsPage() {
                       variant="outline"
                       disabled={revokeMutation.isPending}
                       onClick={() =>
-                        setRevokeTarget({
+                        { setRevokeTarget({
                           membershipId: row.membershipId,
                           label: row.emailOrPhone,
-                        })
+                        }); }
                       }
                     >
                       {t("ownerReports.revoke")}
@@ -465,8 +465,8 @@ export function OwnerReportsPage() {
           cancelLabel={t("ownerReports.confirmCancel")}
           busy={revokeMutation.isPending}
           destructive
-          onCancel={() => setRevokeTarget(null)}
-          onConfirm={() => revokeMutation.mutate(revokeTarget.membershipId)}
+          onCancel={() => { setRevokeTarget(null); }}
+          onConfirm={() => { revokeMutation.mutate(revokeTarget.membershipId); }}
         />
       ) : null}
     </div>
@@ -556,7 +556,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className="cq-confirm-panel"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); }}
       >
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {title}

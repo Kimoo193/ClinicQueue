@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -139,7 +139,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const callMutation = useMutation({
@@ -148,7 +148,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const absentMutation = useMutation({
@@ -158,7 +158,7 @@ export function ReceptionConsolePage({
       setConfirm(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const typeMutation = useMutation({
@@ -173,7 +173,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const approveUrgencyMutation = useMutation({
@@ -182,7 +182,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const rejectUrgencyMutation = useMutation({
@@ -192,7 +192,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const onBehalfMutation = useMutation({
@@ -202,7 +202,7 @@ export function ReceptionConsolePage({
       setPatientRef("");
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const instantMutation = useMutation({
@@ -215,7 +215,7 @@ export function ReceptionConsolePage({
       setConfirm(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const restrictMutation = useMutation({
@@ -225,7 +225,7 @@ export function ReceptionConsolePage({
       setConfirm(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const pauseMutation = useMutation({
@@ -243,7 +243,7 @@ export function ReceptionConsolePage({
       setConfirm(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const resumeMutation = useMutation({
@@ -252,7 +252,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const createOfflineMutation = useMutation({
@@ -265,7 +265,7 @@ export function ReceptionConsolePage({
       setInstantPatientRef(result.membershipId);
       setSearchHits([]);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const searchMutation = useMutation({
@@ -274,7 +274,7 @@ export function ReceptionConsolePage({
       setActionError(null);
       setSearchHits(hits);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const activateMutation = useMutation({
@@ -283,10 +283,10 @@ export function ReceptionConsolePage({
       setActionError(null);
       setClaimCode(result.claimToken);
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
-  const onBehalfSubmit = (event: FormEvent) => {
+  const onBehalfSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
     onBehalfMutation.mutate({
       clinicId,
@@ -297,7 +297,7 @@ export function ReceptionConsolePage({
     });
   };
 
-  const requestInstantConfirm = (event: FormEvent) => {
+  const requestInstantConfirm = (event: SyntheticEvent) => {
     event.preventDefault();
     const reason = instantReason.trim();
     if (!reason) {
@@ -311,7 +311,7 @@ export function ReceptionConsolePage({
     setConfirm({ kind: "instant" });
   };
 
-  const requestPauseConfirm = (event: FormEvent) => {
+  const requestPauseConfirm = (event: SyntheticEvent) => {
     event.preventDefault();
     const reason = pauseReason.trim();
     if (!reason) {
@@ -399,7 +399,7 @@ export function ReceptionConsolePage({
                 size="lg"
                 className="cq-touch-btn"
                 disabled={resumeMutation.isPending}
-                onClick={() => resumeMutation.mutate(session.queueSessionId)}
+                onClick={() => { resumeMutation.mutate(session.queueSessionId); }}
               >
                 {resumeMutation.isPending
                   ? t("reception.resuming")
@@ -473,27 +473,27 @@ export function ReceptionConsolePage({
                       busy={rowBusy || isPaused}
                       urgentEnabled={urgentEnabled}
                       onConfirm={() =>
-                        confirmMutation.mutate(row.appointmentId)
+                        { confirmMutation.mutate(row.appointmentId); }
                       }
-                      onCall={() => callMutation.mutate(row.appointmentId)}
+                      onCall={() => { callMutation.mutate(row.appointmentId); }}
                       onMarkAbsent={() =>
-                        setConfirm({
+                        { setConfirm({
                           kind: "absent",
                           appointmentId: row.appointmentId,
                           label: patientLabel(row),
-                        })
+                        }); }
                       }
                       onToggleUrgent={() =>
-                        typeMutation.mutate({
+                        { typeMutation.mutate({
                           id: row.appointmentId,
                           type: row.type === "Urgent" ? "Normal" : "Urgent",
-                        })
+                        }); }
                       }
                       onApproveUrgency={() =>
-                        approveUrgencyMutation.mutate(row.appointmentId)
+                        { approveUrgencyMutation.mutate(row.appointmentId); }
                       }
                       onRejectUrgency={() =>
-                        rejectUrgencyMutation.mutate({ id: row.appointmentId })
+                        { rejectUrgencyMutation.mutate({ id: row.appointmentId }); }
                       }
                       onRestrict={() => {
                         if (row.patientMembershipId) {
@@ -532,7 +532,7 @@ export function ReceptionConsolePage({
               <input
                 required
                 value={offlineName}
-                onChange={(e) => setOfflineName(e.target.value)}
+                onChange={(e) => { setOfflineName(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -541,7 +541,7 @@ export function ReceptionConsolePage({
               <input
                 required
                 value={offlinePhone}
-                onChange={(e) => setOfflinePhone(e.target.value)}
+                onChange={(e) => { setOfflinePhone(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -564,7 +564,7 @@ export function ReceptionConsolePage({
               <span>{t("reception.searchLabel")}</span>
               <input
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setSearchTerm(e.target.value); }}
                 className="cq-field"
                 placeholder={t("reception.searchPlaceholder")}
               />
@@ -610,7 +610,7 @@ export function ReceptionConsolePage({
                           size="sm"
                           disabled={activateMutation.isPending}
                           onClick={() =>
-                            activateMutation.mutate(hit.membershipId)
+                            { activateMutation.mutate(hit.membershipId); }
                           }
                         >
                           {t("reception.activateAccess")}
@@ -635,7 +635,7 @@ export function ReceptionConsolePage({
               <input
                 required
                 value={patientRef}
-                onChange={(e) => setPatientRef(e.target.value)}
+                onChange={(e) => { setPatientRef(e.target.value); }}
                 className="cq-field-mono"
                 placeholder={t("reception.membershipGuidPlaceholder")}
                 aria-label={t("reception.patientRef")}
@@ -647,7 +647,7 @@ export function ReceptionConsolePage({
               <select
                 value={onBehalfType}
                 onChange={(e) =>
-                  setOnBehalfType(e.target.value as "Normal" | "Urgent")
+                  { setOnBehalfType(e.target.value as "Normal" | "Urgent"); }
                 }
                 className="cq-field"
                 disabled={isPaused}
@@ -682,7 +682,7 @@ export function ReceptionConsolePage({
               <input
                 required
                 value={instantPatientRef}
-                onChange={(e) => setInstantPatientRef(e.target.value)}
+                onChange={(e) => { setInstantPatientRef(e.target.value); }}
                 className="cq-field-mono"
                 placeholder={t("reception.membershipGuidPlaceholder")}
                 aria-label={t("reception.patientRef")}
@@ -824,7 +824,7 @@ export function ReceptionConsolePage({
           cancelLabel={t("reception.confirmCancel")}
           busy={confirmBusy}
           destructive
-          onCancel={() => setConfirm(null)}
+          onCancel={() => { setConfirm(null); }}
           onConfirm={runConfirmedAction}
         />
       ) : null}
@@ -1180,7 +1180,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className="cq-confirm-panel"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); }}
       >
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {title}

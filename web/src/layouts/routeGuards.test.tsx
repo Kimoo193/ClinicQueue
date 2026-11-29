@@ -287,7 +287,7 @@ describe("route guards", () => {
             data-testid="do-switch-a"
             onClick={() => {
               void value.switchClinic(clinicA).then((home) => {
-                navigate(home, { replace: true });
+                void navigate(home, { replace: true });
               });
             }}
           >
@@ -368,9 +368,9 @@ describe("route guards", () => {
         setUnauthorizedHandler(() => {
           setUser(null);
           setActiveClinic(null);
-          navigate("/login", { replace: true });
+          void navigate("/login", { replace: true });
         });
-        return () => setUnauthorizedHandler(null);
+        return () => { setUnauthorizedHandler(null); };
       }, [navigate]);
 
       const value = useMemo(

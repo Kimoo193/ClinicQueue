@@ -174,7 +174,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
         queryKey: ["consultation", appointmentId],
       });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const pauseMutation = useMutation({
@@ -185,7 +185,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
       setPauseOpen(false);
       await invalidateQueue();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const resumeMutation = useMutation({
@@ -194,7 +194,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
       setActionError(null);
       await invalidateQueue();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const session = sessionQuery.data;
@@ -257,7 +257,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
         canControl={!readOnlyClinical && Boolean(session)}
         pausing={pauseMutation.isPending}
         resuming={resumeMutation.isPending}
-        onPause={() => setPauseOpen(true)}
+        onPause={() => { setPauseOpen(true); }}
         onResume={() =>
           session && resumeMutation.mutate(session.queueSessionId)
         }
@@ -316,9 +316,9 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
           saving={saveMutation.isPending}
           nextAppointment={nextAppointment}
           historyOpen={historyOpen}
-          onToggleHistory={() => setHistoryOpen((v) => !v)}
-          onNotesChange={(notes) => persistDraft({ ...draft, notes })}
-          onLinesChange={(lines) => persistDraft({ ...draft, lines })}
+          onToggleHistory={() => { setHistoryOpen((v) => !v); }}
+          onNotesChange={(notes) => { persistDraft({ ...draft, notes }); }}
+          onLinesChange={(lines) => { persistDraft({ ...draft, lines }); }}
           onSave={onSave}
           onNext={() => void onNext()}
         />
@@ -327,18 +327,18 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
       <WaitingList
         rows={waitingList}
         activeId={resolvedActiveId}
-        onSelect={(appointment) => setActiveId(appointment.appointmentId)}
+        onSelect={(appointment) => { setActiveId(appointment.appointmentId); }}
       />
 
       {pauseOpen && session ? (
         <PauseDialog
           busy={pauseMutation.isPending}
-          onCancel={() => setPauseOpen(false)}
+          onCancel={() => { setPauseOpen(false); }}
           onConfirm={(reason) =>
-            pauseMutation.mutate({
+            { pauseMutation.mutate({
               sessionId: session.queueSessionId,
               reason,
-            })
+            }); }
           }
         />
       ) : null}
@@ -606,11 +606,11 @@ function RecordEditor({
   const { t } = useTranslation();
 
   const addLine = () =>
-    onLinesChange([...draft.lines, { id: lineId(), text: "" }]);
+    { onLinesChange([...draft.lines, { id: lineId(), text: "" }]); };
   const updateLine = (id: string, text: string) =>
-    onLinesChange(draft.lines.map((l) => (l.id === id ? { ...l, text } : l)));
+    { onLinesChange(draft.lines.map((l) => (l.id === id ? { ...l, text } : l))); };
   const removeLine = (id: string) =>
-    onLinesChange(draft.lines.filter((l) => l.id !== id));
+    { onLinesChange(draft.lines.filter((l) => l.id !== id)); };
 
   return (
     <>
@@ -639,7 +639,7 @@ function RecordEditor({
 
       <textarea
         value={draft.notes}
-        onChange={(e) => onNotesChange(e.target.value)}
+        onChange={(e) => { onNotesChange(e.target.value); }}
         readOnly={readOnly}
         rows={6}
         placeholder={t("doctor.consultation.notePlaceholder")}
@@ -666,7 +666,7 @@ function RecordEditor({
             </div>
             <input
               value={line.text}
-              onChange={(e) => updateLine(line.id, e.target.value)}
+              onChange={(e) => { updateLine(line.id, e.target.value); }}
               readOnly={readOnly}
               placeholder={t("doctor.consultation.rxLinePlaceholder")}
               className="cq-field flex-1"
@@ -674,7 +674,7 @@ function RecordEditor({
             {!readOnly ? (
               <button
                 type="button"
-                onClick={() => removeLine(line.id)}
+                onClick={() => { removeLine(line.id); }}
                 aria-label={t("doctor.consultation.removeLine")}
                 className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground"
               >
@@ -783,7 +783,7 @@ function WaitingList({
             <li key={row.appointmentId}>
               <button
                 type="button"
-                onClick={() => onSelect(row)}
+                onClick={() => { onSelect(row); }}
                 aria-pressed={isActive}
                 className={`cq-touch-btn inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold tabular-nums ${
                   isActive
@@ -835,7 +835,7 @@ function PauseDialog({
       if (event.key === "Escape" && !busy) onCancel();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => { window.removeEventListener("keydown", onKey); };
   }, [busy, onCancel]);
 
   const submit = () => {
@@ -859,7 +859,7 @@ function PauseDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className="cq-confirm-panel"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); }}
       >
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {t("doctor.confirmPauseTitle")}

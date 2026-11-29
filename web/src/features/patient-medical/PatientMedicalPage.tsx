@@ -43,13 +43,13 @@ export function PatientMedicalPage() {
   const emptyValue = t("patientMedical.notRecorded");
 
   const clinicsError = clinicsQuery.isError
-    ? (clinicsQuery.error as Error).message
+    ? (clinicsQuery.error).message
     : null;
   const profileError = profileQuery.isError
-    ? (profileQuery.error as Error).message
+    ? (profileQuery.error).message
     : null;
   const visitsError = visitsQuery.isError
-    ? (visitsQuery.error as Error).message
+    ? (visitsQuery.error).message
     : null;
   const loadError = clinicsError ?? profileError ?? visitsError;
 

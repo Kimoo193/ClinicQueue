@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -19,7 +19,7 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
     setError(null);
     setPending(true);
@@ -27,14 +27,14 @@ export function RegisterPage() {
       await register(emailOrPhone, password, preselectedClinicId);
       const result = await login(emailOrPhone, password, preselectedClinicId);
       if (result.kind === "choose-clinic") {
-        navigate("/login", { replace: true });
+        void navigate("/login", { replace: true });
         return;
       }
       if (result.kind === "find-clinic") {
-        navigate("/find-clinic", { replace: true });
+        void navigate("/find-clinic", { replace: true });
         return;
       }
-      navigate(result.homePath, { replace: true });
+      void navigate(result.homePath, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.registerFailed"));
     } finally {
@@ -57,7 +57,7 @@ export function RegisterPage() {
             type="text"
             autoComplete="username"
             value={emailOrPhone}
-            onChange={(e) => setEmailOrPhone(e.target.value)}
+            onChange={(e) => { setEmailOrPhone(e.target.value); }}
             className="cq-field"
             required
           />
@@ -68,7 +68,7 @@ export function RegisterPage() {
             type="password"
             autoComplete="new-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => { setPassword(e.target.value); }}
             className="cq-field"
             minLength={8}
             required

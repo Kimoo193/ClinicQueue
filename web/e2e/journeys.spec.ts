@@ -6,8 +6,8 @@ import {
   assertNoTimeEstimate,
   loginAs,
   PASSWORD,
-  useArabic,
-  useEnglish,
+  switchToArabic,
+  switchToEnglish,
 } from "./helpers";
 
 /** Count-ahead is a big numeral + caption (may be bilingual). */
@@ -75,7 +75,7 @@ test.describe("S1 · Patient journey", () => {
       .poll(
         async () =>
           Number(
-            (await countAheadLocator(patientPage).innerText().catch(() => `${beforeCount}`)).trim(),
+            (await countAheadLocator(patientPage).innerText().catch(() => String(beforeCount))).trim(),
           ),
         { timeout: 20_000 },
       )
@@ -155,8 +155,8 @@ test.describe("S2 · Reception journey", () => {
       "POST .../mark-absent must be called — missing endpoint is a product bug",
     ).not.toBeNull();
     expect(
-      response!.ok(),
-      `mark-absent HTTP ${response!.status()} — missing/broken backend is a product bug`,
+      response?.ok(),
+      `mark-absent HTTP ${String(response?.status())} — missing/broken backend is a product bug`,
     ).toBeTruthy();
   });
 });
@@ -284,7 +284,7 @@ test.describe("S6 · Role isolation", () => {
     await expect(page).toHaveURL(/\/forbidden/);
 
     await page.context().clearCookies();
-    await useEnglish(page);
+    await switchToEnglish(page);
     await page.goto("/app/queue");
     await expect(page).toHaveURL(/\/login/);
   });
@@ -331,7 +331,7 @@ test.describe("S7 · Multi-clinic switcher", () => {
 
 test.describe("S8 · Onboarding via QR", () => {
   test("/r/ghada shows clinic branding while logged out", async ({ page }) => {
-    await useEnglish(page);
+    await switchToEnglish(page);
     await page.goto("/r/ghada");
     await expect(page.getByText(/ghada|غادة/i).first()).toBeVisible({
       timeout: 15_000,
@@ -347,8 +347,8 @@ test.describe("S8 · Onboarding via QR", () => {
   });
 
   test("register from /r/ghada is not a dead end", async ({ page }) => {
-    await useEnglish(page);
-    const email = `e2e_${Date.now()}@clinic.test`;
+    await switchToEnglish(page);
+    const email = `e2e_${String(Date.now())}@clinic.test`;
     await page.goto("/r/ghada");
 
     const registerLink = page.getByRole("link", {
@@ -383,7 +383,7 @@ test.describe("S8 · Onboarding via QR", () => {
 
 test.describe("S9 · Arabic RTL", () => {
   test("dir=rtl and no raw i18n keys on patient queue", async ({ page }) => {
-    await useArabic(page);
+    await switchToArabic(page);
     await page.goto("/login");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 

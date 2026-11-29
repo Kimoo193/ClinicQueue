@@ -118,12 +118,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleUnauthorized = useCallback(() => {
     clearAuth();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }, [clearAuth, navigate]);
 
   useEffect(() => {
     setUnauthorizedHandler(handleUnauthorized);
-    return () => setUnauthorizedHandler(null);
+    return () => { setUnauthorizedHandler(null); };
   }, [handleUnauthorized]);
 
   useEffect(() => {
@@ -208,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutRequest();
     } finally {
       clearAuth();
-      navigate("/login", { replace: true });
+      void navigate("/login", { replace: true });
     }
   }, [clearAuth, navigate]);
 

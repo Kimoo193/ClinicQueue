@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -108,12 +108,12 @@ export function OwnerSettingsPage() {
     },
   });
 
-  const onSaveSettings = (event: FormEvent) => {
+  const onSaveSettings = (event: SyntheticEvent) => {
     event.preventDefault();
     settingsMutation.mutate();
   };
 
-  const onSaveBranding = (event: FormEvent) => {
+  const onSaveBranding = (event: SyntheticEvent) => {
     event.preventDefault();
     brandingMutation.mutate();
   };
@@ -177,7 +177,7 @@ export function OwnerSettingsPage() {
               max={10}
               required
               value={urgentRatio}
-              onChange={(e) => setUrgentRatio(Number(e.target.value))}
+              onChange={(e) => { setUrgentRatio(Number(e.target.value)); }}
               className="cq-field"
             />
             <span className="text-xs text-muted-foreground">
@@ -193,7 +193,7 @@ export function OwnerSettingsPage() {
               required
               value={headToClinicThreshold}
               onChange={(e) =>
-                setHeadToClinicThreshold(Number(e.target.value))
+                { setHeadToClinicThreshold(Number(e.target.value)); }
               }
               className="cq-field"
             />
@@ -210,7 +210,7 @@ export function OwnerSettingsPage() {
               required
               value={autoAbsenceTimeoutMinutes}
               onChange={(e) =>
-                setAutoAbsenceTimeoutMinutes(Number(e.target.value))
+                { setAutoAbsenceTimeoutMinutes(Number(e.target.value)); }
               }
               className="cq-field"
             />
@@ -224,7 +224,7 @@ export function OwnerSettingsPage() {
               required
               value={repeatedAbsenceThreshold}
               onChange={(e) =>
-                setRepeatedAbsenceThreshold(Number(e.target.value))
+                { setRepeatedAbsenceThreshold(Number(e.target.value)); }
               }
               className="cq-field"
             />
@@ -234,12 +234,12 @@ export function OwnerSettingsPage() {
             <select
               value={priorityMode}
               onChange={(e) =>
-                setPriorityMode(
+                { setPriorityMode(
                   e.target.value as
                     | "NormalOnly"
                     | "RequestWithApproval"
                     | "ReceptionOnly",
-                )
+                ); }
               }
               className="cq-field"
             >
@@ -263,7 +263,7 @@ export function OwnerSettingsPage() {
               type="text"
               required
               value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
+              onChange={(e) => { setTimezone(e.target.value); }}
               className="cq-field"
               placeholder="Africa/Cairo"
             />
@@ -289,7 +289,7 @@ export function OwnerSettingsPage() {
             <input
               type="url"
               value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
+              onChange={(e) => { setLogoUrl(e.target.value); }}
               className="cq-field"
             />
           </label>
@@ -298,7 +298,7 @@ export function OwnerSettingsPage() {
             <input
               type="text"
               value={primaryColor}
-              onChange={(e) => setPrimaryColor(e.target.value)}
+              onChange={(e) => { setPrimaryColor(e.target.value); }}
               className="cq-field"
               placeholder="#1B3A6B"
             />
@@ -308,7 +308,7 @@ export function OwnerSettingsPage() {
             <input
               type="text"
               value={secondaryColor}
-              onChange={(e) => setSecondaryColor(e.target.value)}
+              onChange={(e) => { setSecondaryColor(e.target.value); }}
               className="cq-field"
               placeholder="#5BB8C1"
             />

@@ -71,7 +71,7 @@ export function ReceptionDayClosePage() {
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const closeMutation = useMutation({
@@ -83,7 +83,7 @@ export function ReceptionDayClosePage() {
       setAutoCarried(result.autoCarriedOverCount);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const carryMutation = useMutation({
@@ -95,7 +95,7 @@ export function ReceptionDayClosePage() {
       );
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const cancelMutation = useMutation({
@@ -108,7 +108,7 @@ export function ReceptionDayClosePage() {
       );
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const appointments = queueQuery.data ?? [];
@@ -246,7 +246,7 @@ export function ReceptionDayClosePage() {
                   variant="destructive"
                   className="cq-touch-btn"
                   disabled={closeMutation.isPending}
-                  onClick={() => setConfirmCloseOpen(true)}
+                  onClick={() => { setConfirmCloseOpen(true); }}
                 >
                   {t("receptionDayclose.closeDay")}
                 </Button>
@@ -287,7 +287,7 @@ export function ReceptionDayClosePage() {
                   size="sm"
                   disabled={confirmDepositMutation.isPending}
                   onClick={() =>
-                    confirmDepositMutation.mutate(row.appointmentId)
+                    { confirmDepositMutation.mutate(row.appointmentId); }
                   }
                 >
                   {t("receptionDayclose.confirmDeposit")}
@@ -345,7 +345,7 @@ export function ReceptionDayClosePage() {
                     type="button"
                     size="sm"
                     disabled={carryMutation.isPending}
-                    onClick={() => carryMutation.mutate(row.appointmentId)}
+                    onClick={() => { carryMutation.mutate(row.appointmentId); }}
                   >
                     {t("receptionDayclose.carryOver")}
                   </Button>
@@ -354,7 +354,7 @@ export function ReceptionDayClosePage() {
                     size="sm"
                     variant="outline"
                     disabled={cancelMutation.isPending}
-                    onClick={() => setCancelTargetId(row.appointmentId)}
+                    onClick={() => { setCancelTargetId(row.appointmentId); }}
                   >
                     {t("receptionDayclose.cancel")}
                   </Button>
@@ -404,7 +404,7 @@ export function ReceptionDayClosePage() {
                 type="button"
                 variant="destructive"
                 disabled={closeMutation.isPending}
-                onClick={() => closeMutation.mutate(session.queueSessionId)}
+                onClick={() => { closeMutation.mutate(session.queueSessionId); }}
               >
                 {closeMutation.isPending
                   ? t("receptionDayclose.closing")
@@ -414,7 +414,7 @@ export function ReceptionDayClosePage() {
                 type="button"
                 variant="outline"
                 disabled={closeMutation.isPending}
-                onClick={() => setConfirmCloseOpen(false)}
+                onClick={() => { setConfirmCloseOpen(false); }}
               >
                 {t("receptionDayclose.confirmBack")}
               </Button>
@@ -442,7 +442,7 @@ export function ReceptionDayClosePage() {
                 type="button"
                 variant="destructive"
                 disabled={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate(cancelTargetId)}
+                onClick={() => { cancelMutation.mutate(cancelTargetId); }}
               >
                 {t("receptionDayclose.cancelConfirmYes")}
               </Button>
@@ -450,7 +450,7 @@ export function ReceptionDayClosePage() {
                 type="button"
                 variant="outline"
                 disabled={cancelMutation.isPending}
-                onClick={() => setCancelTargetId(null)}
+                onClick={() => { setCancelTargetId(null); }}
               >
                 {t("receptionDayclose.cancelConfirmNo")}
               </Button>

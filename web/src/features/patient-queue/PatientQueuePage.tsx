@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -153,7 +153,7 @@ export function PatientQueuePage({
     };
   }, [connection]);
 
-  const onSubmit = (event: FormEvent) => {
+  const onSubmit = (event: SyntheticEvent) => {
     event.preventDefault();
     bookMutation.mutate({
       clinicId,
@@ -209,7 +209,7 @@ export function PatientQueuePage({
             <input
               type="checkbox"
               checked={possibleUrgent}
-              onChange={(e) => setPossibleUrgent(e.target.checked)}
+              onChange={(e) => { setPossibleUrgent(e.target.checked); }}
             />
             <span>{t("patientQueue.possibleUrgent")}</span>
           </label>
