@@ -125,7 +125,7 @@ On confirming arrival of a patient:
   if type == Normal:
       assign next sequential position
       normalSinceLastUrgent += 1
-  if type == Urgent:
+  if type == Urgent:   # Type=Urgent only after approval / reception assign (FR-116)
       if normalSinceLastUrgent >= urgentRatio AND an urgent is waiting:
           insert this urgent immediately after the last-confirmed patient
           normalSinceLastUrgent = 0
@@ -135,6 +135,16 @@ On confirming arrival of a patient:
   Only not-yet-confirmed (absent/at-home) patients are effectively behind.
 ```
 All numbering happens inside a DB transaction with the session row locked.
+
+**PriorityMode (FR-110–117):** per-clinic `NormalOnly` | `RequestWithApproval` (default) | `ReceptionOnly`.
+- Patient urgency request → `UrgencyRequested` + `UrgencyStatus=Pending`, `Type` stays Normal until reception approves.
+- Pending requests never enter the injection algorithm.
+- `NormalOnly` rejects patient request and reception urgent assign (400).
+- Mid-session mode change does not recompute existing `Approved` appointments.
+
+**Offline patients (FR-120–125):** reception creates name+phone accounts with `HasAppAccess=false`. Never enqueue Outbox rows for those recipients (`AppAccessNotificationGate`).
+
+**Patient medical privacy (FR-126–128):** patient DTOs omit diagnosis / clinical notes / pinned notes; FR-128 is a release-gate automated test.
 
 ---
 

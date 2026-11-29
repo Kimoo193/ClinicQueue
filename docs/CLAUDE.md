@@ -19,9 +19,9 @@ Read `specs/001-clinic-queue-mvp/spec.md` (what), `plan.md` (how), `tasks.md` (o
 2. **No secrets in code.** Connection strings, keys, VAPID keys → environment variables / Docker secrets only. Never commit them.
 3. **Tenant filter at execution time, not model-build time.** Apply the filter in `BaseRepository<T>` via expression trees. Do NOT put a captured tenant id into an EF Core global filter that gets cached in the model (it pins the first tenant — known bug).
 4. **Queue numbering is transactional.** Any assignment of a real queue number happens inside a DB transaction with `SELECT ... FOR UPDATE` on the session row. Appointments use `RowVersion` for optimistic concurrency. Never assign numbers outside a lock.
-5. **Notifications go through the Outbox.** Never send a notification with a direct fire-and-forget call inside a request. Persist an `OutboxNotification` in the same transaction as the state change; the Hangfire worker dispatches it.
+5. **Notifications go through the Outbox.** Never send a notification with a direct fire-and-forget call inside a request. Persist an `OutboxNotification` in the same transaction as the state change; the Hangfire worker dispatches it. **Never enqueue** an outbox row for a recipient with `HasAppAccess=false` (FR-123) — reception is the delivery channel for offline patients.
 6. **DTOs, not entities, at the API boundary.** Never bind request input directly to an EF entity (mass-assignment risk). Never return entities directly. Map through DTOs.
-7. **Medical data is least-privilege.** Diagnosis, notes, and prescriptions are visible to the treating Doctor/ClinicOwner only. Receptionists see booking-relevant fields only. Every medical-file read is audit-logged.
+7. **Medical data is least-privilege.** Diagnosis, notes, and prescriptions are visible to the treating Doctor/ClinicOwner only. Receptionists see booking-relevant fields only. **Patient-facing DTOs must never include diagnosis, clinical notes, or pinned notes** (FR-126–128 — FR-128 is a release gate). Every medical-file read is audit-logged.
 8. **Migrations are never auto-applied on production.** Generate migrations; apply them as an explicit, reviewed step.
 9. **Background jobs run under BYPASSRLS — the database will NOT protect you.** Every job query and mutation on a tenant table MUST carry an explicit `ClinicId` predicate. Never rely on structural uniqueness (e.g. one `QueueSession` per clinic/day) for isolation. Enumerate clinics (or Distinct `ClinicId`) first, then process per clinic — see `BookingReminderJob`, `AutoAbsenceJob`, `OutboxDispatchJob`. Never add `ExecuteUpdateAsync` / `ExecuteDeleteAsync` on tenant tables without a `ClinicId` filter in the same expression.
 
@@ -52,11 +52,13 @@ Read `specs/001-clinic-queue-mvp/spec.md` (what), `plan.md` (how), `tasks.md` (o
 ## Domain Rules (must be respected in code)
 
 - **Temporary vs real number:** temp number at booking (FR-021); real queue number ONLY on receptionist arrival confirmation, by arrival order (FR-022).
-- **Urgent injection (2:1):** after every 2 confirmed-present normal patients, insert 1 present urgent patient (ratio configurable per clinic). Urgent interleaves on the ratio — it does NOT jump to the absolute front. Already-numbered patients keep their order. See plan.md §6 for the exact algorithm.
+- **Urgent injection (2:1):** after every 2 confirmed-present normal patients, insert 1 present urgent patient (ratio configurable per clinic). Only `Type=Urgent` (Approved / reception-assigned) participates — pending urgency requests do not (FR-116). Urgent interleaves on the ratio — it does NOT jump to the absolute front. Already-numbered patients keep their order. See plan.md §6.
+- **PriorityMode:** per clinic `NormalOnly` | `RequestWithApproval` (default) | `ReceptionOnly` (FR-110–117). Patient urgency is a request, never self-granted Urgent. Reject patient/reception urgency violations with 400 (never silent drop). Mid-session mode change does not recompute existing Approved.
 - **Patient sees a count, never a time.** ">threshold ahead → wait home; ≤threshold → head to clinic" (threshold configurable, default 4).
 - **Pause/Resume:** pause freezes the queue and notifies waiting patients; resume continues from the exact stop point.
 - **Carry-over:** unserved patients (incl. deposit no-shows) carry to the next operating day, placed at the front, before new bookings.
 - **Instant Entry** always requires a mandatory reason, written to the audit log.
+- **Offline patients:** `HasAppAccess=false` — never enqueue undeliverable notifications (FR-123).
 
 ---
 
@@ -80,6 +82,7 @@ Read `specs/001-clinic-queue-mvp/spec.md` (what), `plan.md` (how), `tasks.md` (o
 - **Integration tests MUST connect as the non-owner app role (`clinicqueue_app`, NOBYPASSRLS), exactly as production does. A test that runs as superuser proves nothing about RLS.** The container owner (`clinicqueue`) is for **seeding/migrations only**, never for exercising request-path behaviour. Request-path (WebApplicationFactory) tests use `AppRoleApiFactory`, which wires `Default → clinicqueue_app`, `Privileged → clinicqueue_bypassrls`, `Migrations → clinicqueue`. Only a test that specifically asserts the privileged/bypass path may drive an elevated role, and it must be named to say so (e.g. `RlsEnforcementTests` uses `fixture.BypassConnectionString` deliberately). A previous onboarding-write RLS bug shipped green under 89 superuser-run tests — do not reintroduce that blind spot.
 - **Isolation tests** (release gate): clinic A cannot read/write/report clinic B; tampered JWT `clinic_id` rejected.
 - **Concurrency test:** parallel arrival confirmations never yield duplicate queue numbers.
+- **Patient medical privacy (FR-128 release gate):** assert no patient-role API response contains diagnosis, clinical note, or pinned note fields.
 - Do not mark a module done until its DoD in tasks.md is met.
 
 ---

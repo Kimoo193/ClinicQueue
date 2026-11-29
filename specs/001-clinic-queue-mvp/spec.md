@@ -6,6 +6,10 @@
 
 **Status**: Draft
 
+> **Amended by** [`spec-addendum-01.md`](../../spec-addendum-01.md) (FR-110 → FR-136: per-clinic
+> PriorityMode, offline patients, patient medical privacy, consultation UX). Where they differ,
+> the addendum wins. Tracked as Phase 14 in [tasks.md](./tasks.md).
+
 **Input**: User description: "Formalize docs/spec.md into Spec Kit format. Do NOT
 reinvent requirements. Feature: Clinic Queue SaaS MVP (web-first, single clinic
 launch, multi-tenant-ready). Include user stories per role (Patient, Receptionist,

@@ -74,7 +74,7 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 - **FR-001** Clinic self-registration: name, specialty, contact, admin account.
 - **FR-002** Unique tenant ID isolates all clinic data.
 - **FR-003** Per-clinic branding (logo, primary/secondary color) on patient-facing screens.
-- **FR-004** Per-clinic operational settings: urgent ratio, "head to clinic" threshold, auto-absence timeout, working days/hours, timezone.
+- **FR-004** Per-clinic operational settings: urgent ratio, **PriorityMode**, "head to clinic" threshold, auto-absence timeout, working days/hours, timezone.
 - **FR-005** No user may access another clinic's data — enforced at app AND database layers.
 - **FR-006** A patient may belong to multiple clinics with a unified appointment list.
 - **FR-007** Each clinic exposes a QR code that links to its subdomain registration page.
@@ -92,8 +92,8 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 - **FR-020** Auto-open a QueueSession per operating day; block booking on a closed session.
 - **FR-021** Assign a **temporary number** at booking time.
 - **FR-022** Assign the **real queue number** ONLY on receptionist arrival confirmation, by arrival order.
-- **FR-023** Support Normal and Urgent appointment types.
-- **FR-024** Insert a present Urgent patient after every 2 confirmed-present Normal patients (configurable ratio). Urgent interleaves on the ratio; it does not jump to the absolute front. Already-numbered patients keep their relative order.
+- **FR-023** Support Normal and Urgent appointment types (gated by clinic `PriorityMode` — see FR-110–117).
+- **FR-024** Insert a present Urgent patient after every 2 confirmed-present Normal patients (configurable ratio). Only **approved** / reception-assigned urgent (`Type=Urgent`) participates; pending urgency requests do not. Urgent interleaves on the ratio; it does not jump to the absolute front. Already-numbered patients keep their relative order.
 - **FR-025** Show each patient the **count ahead**, never an estimated time.
 - **FR-026** Instruct "wait at home" when patients-ahead > threshold (default 4); "head to clinic" when ≤ threshold.
 - **FR-027** Update queue position in real time via SignalR (no manual refresh).
@@ -105,9 +105,9 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 
 ### 5.4 Booking
 - **FR-040** Patient searches clinics by specialty, name, or location.
-- **FR-041** Patient books for a given day, choosing Normal/Urgent where allowed.
+- **FR-041** Patient books for a given day. Urgency is a *request* gated by clinic `PriorityMode` (FR-110–115): under `RequestWithApproval` the patient may set `UrgencyRequested`; under `NormalOnly` / `ReceptionOnly` a client-submitted urgency request is rejected server-side (never silently dropped). Patients never self-grant `Type=Urgent`.
 - **FR-042** Two methods: Walk-in and Phone/Deposit (screenshot upload or pay-at-clinic; manual confirm).
-- **FR-043** Receptionist can create a booking on a patient's behalf.
+- **FR-043** Receptionist can create a booking on a patient's behalf (may assign Urgent when `PriorityMode` allows).
 - **FR-044** Patient can cancel an upcoming appointment.
 - **FR-045** Patient views history: Upcoming / Completed / Cancelled.
 - **FR-046** Booking on behalf of a registered Dependent under a guardian account.
@@ -146,7 +146,7 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 - **FR-083** Prescription shared with patient (viewable on web).
 - **FR-084** Attachments DEFERRED to Phase 2.
 - **FR-085** Diagnosis/notes/prescriptions restricted to treating Doctor/ClinicOwner; receptionist sees booking info only.
-- **FR-086** Patient views own visit history + prescriptions per clinic.
+- **FR-086** Patient views own visit history per clinic: visit dates, clinic name, prescriptions (when recorded), follow-up dates, and own profile fields. Diagnosis, clinical notes, and pinned notes are **excluded** from every patient-facing API response (server-side DTO boundary — FR-126–128).
 - **FR-087** Every medical-file access logged (who, what, when).
 
 ### 5.9 Reports & Ratings
@@ -164,6 +164,29 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 - **FR-103** Notify clinic owner 7 days before expiry.
 - **FR-104** Platform-wide usage & revenue analytics.
 - **FR-105** Clinic self-service data export (patients, appointments, visits).
+
+### 5.11 Per-Clinic Priority Mode (addendum)
+- **FR-110** Store `PriorityMode` per clinic: `NormalOnly`, `RequestWithApproval` (default), `ReceptionOnly`.
+- **FR-111** In `NormalOnly`, urgent type is unavailable in patient UI, reception UI, and rejected server-side; 2:1 injection is inert.
+- **FR-112** In `RequestWithApproval`, patient may submit `UrgencyRequested=true`; booking stays `Type=Normal` with `UrgencyStatus=Pending` until approved.
+- **FR-113** Reception sees pending urgency requests and approves/rejects; both actions are audit-logged.
+- **FR-114** Rejected urgency does not cancel the booking — appointment remains Normal; patient is notified when `HasAppAccess`.
+- **FR-115** In `ReceptionOnly`, patient UI offers no urgency option; client-submitted urgency request is rejected server-side.
+- **FR-116** Only approved / reception-assigned urgent (`Type=Urgent`) participates in 2:1 injection; pending has no effect.
+- **FR-117** Changing `PriorityMode` mid-session does not retroactively recompute existing Approved urgents; new mode applies to subsequent bookings.
+
+### 5.12 Offline Patients (addendum)
+- **FR-120** Reception creates a patient with name + phone only (no password/email required).
+- **FR-121** Reception searches patients by name or phone within their clinic.
+- **FR-122** Reception-created patients have `HasAppAccess=false`; console displays this clearly.
+- **FR-123** Never send queue notifications to `HasAppAccess=false` — and do not enqueue undeliverable outbox rows.
+- **FR-124** Account claiming: registering with an existing reception-created phone offers activation (verification required; MVP: in-clinic reception confirmation).
+- **FR-125** Prevent duplicate patient records for the same phone within a clinic.
+
+### 5.13 Patient Medical Visibility (addendum — revises FR-086)
+- **FR-126** Diagnosis, clinical notes, and pinned notes excluded from every patient-facing API response (DTO boundary).
+- **FR-127** Patient visit responses include only allowed fields (dates, clinic, prescriptions when recorded, follow-ups, profile); restricted fields are absent, not empty-string.
+- **FR-128** **Release gate:** automated test asserts no patient-role API response contains diagnosis, clinical note, or pinned note fields.
 
 ---
 
@@ -193,4 +216,6 @@ A multi-tenant SaaS platform that replaces manual, phone-based clinic queue mana
 - Receptionist handles walk-ins, deposits, instant entry, and closes the day with carry-over.
 - Doctor pauses for an emergency; all waiting patients are notified and positions hold on resume.
 - All tenant-isolation tests pass; no cross-clinic leakage.
+- PriorityMode integration tests pass (request/approve/reject, mode violations, mid-session change, injection with pending vs approved).
+- Patient medical privacy release gate (FR-128) passes.
 - Web Push works on Android Chrome + desktop; SignalR live-updates in all supported browsers.

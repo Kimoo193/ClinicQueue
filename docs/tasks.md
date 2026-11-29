@@ -1,5 +1,9 @@
 # tasks.md — Clinic Queue SaaS
 
+> **Superseded.** The live, ticked task tracker is
+> [`specs/001-clinic-queue-mvp/tasks.md`](../specs/001-clinic-queue-mvp/tasks.md).
+> The checkboxes below are not maintained and do not reflect progress.
+
 > Actionable, ordered task list for implementation with Cursor + Claude Code.
 > Each task is small, verifiable, and maps to `spec.md` (FR-xxx) and `plan.md` (M1–M8).
 > Mark `[x]` when done. Do not start a module before its predecessor's DoD is met.
@@ -47,7 +51,10 @@
 
 ### Numbering & Urgent Injection (FR-022, FR-024, FR-030)
 - [ ] T2.5 Arrival confirmation assigns real queue number by arrival order, inside a transaction with `SELECT ... FOR UPDATE` on the session (FR-030).
-- [ ] T2.6 Implement urgent 2:1 injection algorithm (per plan.md §6); ratio from clinic settings.
+- [ ] T2.6 Implement urgent 2:1 injection algorithm (per plan.md §6); ratio from clinic settings; only `Type=Urgent` (Approved) participates (FR-116).
+- [ ] T2.6a Clinic `PriorityMode` + urgency workflow fields on Appointment (FR-110–117).
+- [ ] T2.6b Approve/reject urgency endpoints + audit + notify if HasAppAccess (FR-113–114).
+- [ ] T2.6c Reception offline patient create/search/activate + claim (FR-120–125); suppress outbox when `HasAppAccess=false` (FR-123).
 - [ ] T2.7 Concurrency test: parallel confirmations never produce duplicate numbers.
 
 ### Patient View Logic (FR-025, FR-026)
@@ -79,7 +86,7 @@
 - [ ] T3.2 Hangfire worker polls Pending; retry ×3 exponential backoff (FR-076).
 - [ ] T3.3 `INotificationDispatcher` (channel-agnostic): SignalR + Web Push now; FCM stub for Phase 2.
 - [ ] T3.4 Web Push setup: VAPID keys, Service Worker, subscription storage per user (FR-075).
-- [ ] T3.5 Message rules & templates: booking confirmed, head-to-clinic, your-turn, pause, resume, carry-over (FR-070 → FR-074), Arabic + English.
+- [ ] T3.5 Message rules & templates: booking confirmed, head-to-clinic, your-turn, pause, resume, carry-over, urgency decision (FR-070 → FR-074), Arabic + English.
 - [ ] T3.6 Morning reminder job on booking day (FR-048).
 
 **DoD M3:** notifications fire on all trigger events · survive a failed send (Outbox retry) · Web Push works on Android Chrome + desktop.
@@ -92,11 +99,12 @@
 - [ ] T4.2 `Visit` (diagnosis, notes) per appointment (FR-081).
 - [ ] T4.3 `Prescription` (items: drug/dose/frequency/duration); share with patient (FR-082, FR-083).
 - [ ] T4.4 Access control: medical detail restricted to Doctor/ClinicOwner; receptionist booking-only (FR-085).
-- [ ] T4.5 Patient views own visits + prescriptions (FR-086).
+- [ ] T4.5 Patient views own visits + prescriptions only — no diagnosis/notes/pinned (FR-086, FR-126–127).
+- [ ] T4.5a Release-gate test: no patient-role response contains clinical-detail fields (FR-128).
 - [ ] T4.6 Log every medical-file access (FR-087).
 - [ ] T4.7 Repeated-absence flag + booking restriction (FR-047).
 
-**DoD M4:** doctor can record visit + prescription · patient sees prescription · access control test green · medical-access audit works.
+**DoD M4:** doctor can record visit + prescription · patient sees prescription (not diagnosis/notes) · access control + FR-128 privacy tests green · medical-access audit works.
 
 ---
 
@@ -135,14 +143,14 @@
 - [ ] T7.4 Subdomain + QR registration landing (FR-007).
 
 ### Patient (web, responsive)
-- [ ] T7.5 Register/login; clinic search; book (normal/urgent, walk-in/deposit + screenshot upload).
+- [ ] T7.5 Register/login; clinic search; book (urgency request only when `RequestWithApproval`; walk-in/deposit + screenshot upload).
 - [ ] T7.6 Live queue widget (count ahead + status) via SignalR + Web Push opt-in.
 - [ ] T7.7 My appointments (upcoming/completed/cancelled); cancel; dependents.
-- [ ] T7.8 My medical history + prescriptions.
+- [ ] T7.8 My medical history + prescriptions (restricted fields server-side per FR-086/126–128).
 
 ### Reception dashboard
-- [ ] T7.9 Queue table (all statuses); confirm arrival; call next; instant entry (reason).
-- [ ] T7.10 Manual booking; deposit confirmation; pause/resume; close day + carry-over UI.
+- [ ] T7.9 Queue table (all statuses); confirm arrival; call next; urgency approve/reject; instant entry (reason).
+- [ ] T7.10 Manual booking; deposit confirmation; owner `priorityMode` setting; pause/resume; close day + carry-over UI.
 
 ### Doctor dashboard
 - [ ] T7.11 Today summary + emergency toggle; queue oversight.
