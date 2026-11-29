@@ -495,3 +495,5 @@ $RECYCLE.BIN/
 
 
 frontend_prompts_playbook.md
+# Claude Code agent worktrees
+.claude/worktrees/

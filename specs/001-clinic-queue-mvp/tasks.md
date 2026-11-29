@@ -355,12 +355,13 @@ corresponding parts of the base spec.
 - [ ] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
 - [X] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
 - [X] T113 Fix `npm audit` vulnerabilities in web dependencies
-- [ ] T114 **Decision needed:** an offline patient registered at 2+ clinics can no longer be activated in-clinic (T111) and self-registration refuses offline phones — needs phone verification (SMS/OTP, see P2.3) or another self-activation path
-- [ ] T104 Privacy Policy + Terms (health data) shown and accepted at registration
-- [ ] T105 Exception tracking (Sentry or equivalent) for API and web
-- [ ] T106 New-clinic onboarding wizard (QR generation already exists in owner settings)
-- [ ] T107 Production go-live for the first clinic: migrations applied as a reviewed step, no demo seed, uptime alert active
-- [ ] T108 Fix E2E S1 (also fails on master 17a801d): reception "Call next" leaves the previous patient `Inside`, so two are Inside and the waiting patient's count-ahead never drops — decide whether call-next completes the current patient or count-ahead excludes `Inside`
+- [ ] T114 Phone OTP self-activation for offline patients (decided 2026-11-29: build now) — fixes the multi-clinic dead end left by T111; SMS provider still to be chosen
+- [X] T104 Privacy Policy + Terms (health data) shown and accepted at registration
+- [ ] T105 Exception tracking (Sentry or equivalent) for API and web — merged; PHI-redaction hardening in progress
+- [ ] T106 New-clinic onboarding wizard: profile + branding, working hours + queue rules, invite staff, QR + share link (decided 2026-11-29)
+- [ ] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
+- [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step, no demo seed, uptime alert active
+- [ ] T108 Call next auto-completes the patient currently Inside (decided 2026-11-29) — fixes E2E S1
 - [ ] T109 Fix E2E S3 (also fails on master): test reads the reception page before the queue finishes loading — wait for the queue table, then assert the Urgent row
 - [ ] T110 Fix E2E S4 (also fails on master): patient view never shows `.cq-queue-status[data-state="paused"]` after the doctor pauses; S7 is flaky depending on prior test state
 
