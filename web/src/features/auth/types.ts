@@ -37,6 +37,7 @@ export type PublicClinicProfile = {
   logoUrl?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
+  priorityMode?: string;
 };
 
 export type LoginResult =

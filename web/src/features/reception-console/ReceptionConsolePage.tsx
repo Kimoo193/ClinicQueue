@@ -8,17 +8,25 @@ import { todayInClinicTimezone } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 
 import {
+  activatePatientAccess,
+  approveUrgency,
   bookOnBehalf,
   callNext,
   confirmArrival,
+  createOfflinePatient,
+  getBookingPolicy,
   getTodaySession,
   instantEntry,
   listTodayAppointments,
   markAbsent,
   pauseSession,
+  rejectUrgency,
   restrictBooking,
   resumeSession,
+  searchPatients,
   setAppointmentType,
+  type PatientSearchHit,
+  type PriorityMode,
   type ReceptionAppointment,
 } from "./api";
 
@@ -93,6 +101,11 @@ export function ReceptionConsolePage({
 
   const [pauseReason, setPauseReason] = useState("");
   const [pauseReasonError, setPauseReasonError] = useState<string | null>(null);
+  const [offlineName, setOfflineName] = useState("");
+  const [offlinePhone, setOfflinePhone] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [searchHits, setSearchHits] = useState<PatientSearchHit[]>([]);
+  const [claimCode, setClaimCode] = useState<string | null>(null);
 
   const queueQuery = useQuery({
     queryKey: ["reception-today", clinicId],
@@ -105,6 +118,15 @@ export function ReceptionConsolePage({
     queryFn: getTodaySession,
     refetchInterval: 5_000,
   });
+
+  const policyQuery = useQuery({
+    queryKey: ["booking-policy", clinicId],
+    queryFn: () => getBookingPolicy(clinicId),
+  });
+
+  const priorityMode: PriorityMode =
+    policyQuery.data?.priorityMode ?? "RequestWithApproval";
+  const urgentEnabled = priorityMode !== "NormalOnly";
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["reception-today"] });
@@ -147,6 +169,25 @@ export function ReceptionConsolePage({
       id: string;
       type: "Normal" | "Urgent";
     }) => setAppointmentType(id, type),
+    onSuccess: async () => {
+      setActionError(null);
+      await invalidate();
+    },
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const approveUrgencyMutation = useMutation({
+    mutationFn: approveUrgency,
+    onSuccess: async () => {
+      setActionError(null);
+      await invalidate();
+    },
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const rejectUrgencyMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      rejectUrgency(id, reason),
     onSuccess: async () => {
       setActionError(null);
       await invalidate();
@@ -210,6 +251,37 @@ export function ReceptionConsolePage({
     onSuccess: async () => {
       setActionError(null);
       await invalidate();
+    },
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const createOfflineMutation = useMutation({
+    mutationFn: createOfflinePatient,
+    onSuccess: (result) => {
+      setActionError(null);
+      setOfflineName("");
+      setOfflinePhone("");
+      setPatientRef(result.membershipId);
+      setInstantPatientRef(result.membershipId);
+      setSearchHits([]);
+    },
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const searchMutation = useMutation({
+    mutationFn: searchPatients,
+    onSuccess: (hits) => {
+      setActionError(null);
+      setSearchHits(hits);
+    },
+    onError: (error: Error) => setActionError(error.message),
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: activatePatientAccess,
+    onSuccess: (result) => {
+      setActionError(null);
+      setClaimCode(result.claimToken);
     },
     onError: (error: Error) => setActionError(error.message),
   });
@@ -341,7 +413,11 @@ export function ReceptionConsolePage({
 
       <StatusStrip
         isPaused={isPaused}
-        loading={sessionQuery.isLoading && queueQuery.isLoading}
+        loading={
+          sessionQuery.isLoading ||
+          queueQuery.isLoading ||
+          queueQuery.isError
+        }
         currentNumber={metrics.currentNumber}
         waiting={metrics.waiting}
         completed={metrics.completed}
@@ -395,6 +471,7 @@ export function ReceptionConsolePage({
                       key={row.appointmentId}
                       row={row}
                       busy={rowBusy || isPaused}
+                      urgentEnabled={urgentEnabled}
                       onConfirm={() =>
                         confirmMutation.mutate(row.appointmentId)
                       }
@@ -411,6 +488,12 @@ export function ReceptionConsolePage({
                           id: row.appointmentId,
                           type: row.type === "Urgent" ? "Normal" : "Urgent",
                         })
+                      }
+                      onApproveUrgency={() =>
+                        approveUrgencyMutation.mutate(row.appointmentId)
+                      }
+                      onRejectUrgency={() =>
+                        rejectUrgencyMutation.mutate({ id: row.appointmentId })
                       }
                       onRestrict={() => {
                         if (row.patientMembershipId) {
@@ -430,6 +513,121 @@ export function ReceptionConsolePage({
         </div>
 
         <div className="grid gap-8 lg:grid-cols-2">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              createOfflineMutation.mutate({
+                name: offlineName.trim(),
+                phone: offlinePhone.trim(),
+              });
+            }}
+            className="cq-section gap-3 !pt-6"
+          >
+            <h2 className="cq-section-title">{t("reception.offlineTitle")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t("reception.offlineHint")}
+            </p>
+            <label className="cq-label">
+              <span>{t("reception.offlineName")}</span>
+              <input
+                required
+                value={offlineName}
+                onChange={(e) => setOfflineName(e.target.value)}
+                className="cq-field"
+              />
+            </label>
+            <label className="cq-label">
+              <span>{t("reception.offlinePhone")}</span>
+              <input
+                required
+                value={offlinePhone}
+                onChange={(e) => setOfflinePhone(e.target.value)}
+                className="cq-field"
+              />
+            </label>
+            <Button type="submit" disabled={createOfflineMutation.isPending}>
+              {createOfflineMutation.isPending
+                ? t("reception.offlineCreating")
+                : t("reception.offlineCreate")}
+            </Button>
+          </form>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              searchMutation.mutate(searchTerm.trim());
+            }}
+            className="cq-section gap-3 !pt-6"
+          >
+            <h2 className="cq-section-title">{t("reception.searchTitle")}</h2>
+            <label className="cq-label">
+              <span>{t("reception.searchLabel")}</span>
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="cq-field"
+                placeholder={t("reception.searchPlaceholder")}
+              />
+            </label>
+            <Button type="submit" disabled={searchMutation.isPending}>
+              {searchMutation.isPending
+                ? t("reception.searching")
+                : t("reception.search")}
+            </Button>
+            {searchHits.length > 0 ? (
+              <ul className="cq-list-plain mt-2">
+                {searchHits.map((hit) => (
+                  <li
+                    key={hit.membershipId}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2"
+                  >
+                    <div>
+                      <p className="font-medium">
+                        {hit.name || hit.phone}
+                        {!hit.hasAppAccess ? (
+                          <span className="cq-badge-no-app ms-2">
+                            {t("reception.noAppBadge")}
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{hit.phone}</p>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setPatientRef(hit.membershipId);
+                          setInstantPatientRef(hit.membershipId);
+                        }}
+                      >
+                        {t("reception.usePatient")}
+                      </Button>
+                      {!hit.hasAppAccess ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={activateMutation.isPending}
+                          onClick={() =>
+                            activateMutation.mutate(hit.membershipId)
+                          }
+                        >
+                          {t("reception.activateAccess")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {claimCode ? (
+              <p className="cq-status mt-2" role="status">
+                {t("reception.claimCodeReady", { code: claimCode })}
+              </p>
+            ) : null}
+          </form>
+
           <form onSubmit={onBehalfSubmit} className="cq-section gap-3 !pt-6">
             <h2 className="cq-section-title">{t("reception.onBehalf")}</h2>
             <label className="cq-label">
@@ -455,7 +653,9 @@ export function ReceptionConsolePage({
                 disabled={isPaused}
               >
                 <option value="Normal">{t("reception.normal")}</option>
-                <option value="Urgent">{t("reception.urgent")}</option>
+                {urgentEnabled ? (
+                  <option value="Urgent">{t("reception.urgent")}</option>
+                ) : null}
               </select>
             </label>
             <Button
@@ -693,18 +893,24 @@ function StatusStrip({
 function QueueRow({
   row,
   busy,
+  urgentEnabled,
   onConfirm,
   onCall,
   onMarkAbsent,
   onToggleUrgent,
+  onApproveUrgency,
+  onRejectUrgency,
   onRestrict,
 }: {
   row: ReceptionAppointment;
   busy: boolean;
+  urgentEnabled: boolean;
   onConfirm: () => void;
   onCall: () => void;
   onMarkAbsent: () => void;
   onToggleUrgent: () => void;
+  onApproveUrgency: () => void;
+  onRejectUrgency: () => void;
   onRestrict: () => void;
 }) {
   const { t } = useTranslation();
@@ -712,7 +918,9 @@ function QueueRow({
   const canConfirm = row.status === "Booked";
   const canCall = row.status === "Present" && row.realNumber != null;
   const canMarkAbsent = row.status === "Inside";
-  const canToggleType = row.realNumber == null && row.status === "Booked";
+  const canToggleType =
+    urgentEnabled && row.realNumber == null && row.status === "Booked";
+  const isPendingUrgency = row.urgencyStatus === "Pending";
   const isRestricted = row.membershipStatus === "Restricted";
   const canRestrict =
     Boolean(row.patientMembershipId) &&
@@ -741,10 +949,20 @@ function QueueRow({
       </td>
       <td>
         <span className="font-mono text-xs">{patientLabel(row)}</span>
+        {row.hasAppAccess === false ? (
+          <span className="cq-badge-no-app ms-1 block text-[0.65rem] font-sans font-semibold uppercase tracking-wide text-destructive">
+            {t("reception.noAppBadge")}
+          </span>
+        ) : null}
         <span className="mt-0.5 flex flex-wrap gap-1">
           {row.isInstantEntry ? (
             <span className="cq-type-badge text-[0.65rem]">
               {t("reception.instantBadge")}
+            </span>
+          ) : null}
+          {row.urgencyStatus === "Pending" ? (
+            <span className="cq-type-badge text-[0.65rem] text-warning-foreground">
+              {t("reception.urgencyPending")}
             </span>
           ) : null}
           {row.possibleUrgentFlag ? (
@@ -811,6 +1029,29 @@ function QueueRow({
             >
               {t("reception.markAbsent")}
             </Button>
+          ) : null}
+          {isPendingUrgency ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="cq-touch-btn"
+                disabled={busy}
+                onClick={onApproveUrgency}
+              >
+                {t("reception.approveUrgency")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="cq-touch-btn"
+                disabled={busy}
+                onClick={onRejectUrgency}
+              >
+                {t("reception.rejectUrgency")}
+              </Button>
+            </>
           ) : null}
           {canToggleType ? (
             <Button

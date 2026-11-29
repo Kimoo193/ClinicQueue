@@ -1,3 +1,8 @@
+export type PriorityMode =
+  | "NormalOnly"
+  | "RequestWithApproval"
+  | "ReceptionOnly";
+
 export type ReceptionAppointment = {
   appointmentId: string;
   patientMembershipId?: string | null;
@@ -14,6 +19,10 @@ export type ReceptionAppointment = {
   membershipStatus?: string | null;
   depositConfirmed?: boolean;
   patientLabel?: string | null;
+  hasAppAccess?: boolean;
+  urgencyRequested?: boolean;
+  urgencyStatus?: string;
+  urgencyRejectReason?: string | null;
 };
 
 export type TodaySession = {
@@ -130,6 +139,55 @@ export async function setAppointmentType(
   }
 }
 
+export async function approveUrgency(appointmentId: string): Promise<void> {
+  const response = await fetch(
+    `/api/v1/appointments/${appointmentId}/urgency/approve`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: jsonHeaders(),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+}
+
+export async function rejectUrgency(
+  appointmentId: string,
+  reason?: string,
+): Promise<void> {
+  const response = await fetch(
+    `/api/v1/appointments/${appointmentId}/urgency/reject`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ reason: reason ?? null }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+}
+
+export async function getBookingPolicy(
+  clinicId: string,
+): Promise<{ priorityMode: PriorityMode }> {
+  const response = await fetch(`/api/v1/clinics/${clinicId}/booking-policy`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  const body = (await response.json()) as Record<string, unknown>;
+  return {
+    priorityMode: String(
+      body.priorityMode ?? body.PriorityMode ?? "RequestWithApproval",
+    ) as PriorityMode,
+  };
+}
+
 export async function bookOnBehalf(
   payload: OnBehalfPayload,
 ): Promise<{ appointmentId: string; temporaryNumber: number }> {
@@ -241,4 +299,62 @@ export async function markAbsent(appointmentId: string): Promise<void> {
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
+}
+
+export type OfflinePatient = {
+  membershipId: string;
+  userId: string;
+  name?: string | null;
+  phone: string;
+  hasAppAccess: boolean;
+};
+
+export type PatientSearchHit = OfflinePatient & { status: string };
+
+export async function createOfflinePatient(payload: {
+  name: string;
+  phone: string;
+}): Promise<OfflinePatient> {
+  const response = await fetch("/api/v1/patients", {
+    method: "POST",
+    credentials: "include",
+    headers: jsonHeaders(),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return (await response.json()) as OfflinePatient;
+}
+
+export async function searchPatients(q: string): Promise<PatientSearchHit[]> {
+  const response = await fetch(
+    `/api/v1/patients/search?q=${encodeURIComponent(q)}`,
+    { credentials: "include" },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return (await response.json()) as PatientSearchHit[];
+}
+
+export async function activatePatientAccess(
+  membershipId: string,
+): Promise<{ userId: string; claimToken: string; expiresAt: string }> {
+  const response = await fetch(
+    `/api/v1/patients/${membershipId}/activate-access`,
+    {
+      method: "POST",
+      credentials: "include",
+      headers: jsonHeaders(),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  return (await response.json()) as {
+    userId: string;
+    claimToken: string;
+    expiresAt: string;
+  };
 }

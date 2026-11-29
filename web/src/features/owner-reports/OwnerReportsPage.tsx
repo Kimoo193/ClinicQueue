@@ -36,7 +36,9 @@ export function OwnerReportsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+  // Weekly by default: a full date range at daily granularity is dozens of rows and buries the
+  // summary callouts (busiest day, absence rate, revenue) below a long scroll on first load.
+  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [revokeTarget, setRevokeTarget] = useState<{

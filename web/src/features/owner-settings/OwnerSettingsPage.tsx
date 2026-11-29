@@ -23,6 +23,9 @@ export function OwnerSettingsPage() {
   const [autoAbsenceTimeoutMinutes, setAutoAbsenceTimeoutMinutes] = useState(15);
   const [repeatedAbsenceThreshold, setRepeatedAbsenceThreshold] = useState(2);
   const [timezone, setTimezone] = useState("Africa/Cairo");
+  const [priorityMode, setPriorityMode] = useState<
+    "NormalOnly" | "RequestWithApproval" | "ReceptionOnly"
+  >("RequestWithApproval");
   const [logoUrl, setLogoUrl] = useState("");
   const [primaryColor, setPrimaryColor] = useState("");
   const [secondaryColor, setSecondaryColor] = useState("");
@@ -53,6 +56,7 @@ export function OwnerSettingsPage() {
     setAutoAbsenceTimeoutMinutes(s.autoAbsenceTimeoutMinutes);
     setRepeatedAbsenceThreshold(s.repeatedAbsenceThreshold);
     setTimezone(s.timezone);
+    setPriorityMode(s.priorityMode);
   }, [settingsQuery.data]);
 
   useEffect(() => {
@@ -71,6 +75,7 @@ export function OwnerSettingsPage() {
         autoAbsenceTimeoutMinutes,
         repeatedAbsenceThreshold,
         timezone: timezone.trim() || "Africa/Cairo",
+        priorityMode,
       }),
     onSuccess: async () => {
       setActionError(null);
@@ -223,6 +228,34 @@ export function OwnerSettingsPage() {
               }
               className="cq-field"
             />
+          </label>
+          <label className="cq-label">
+            <span>{t("ownerSettings.priorityMode")}</span>
+            <select
+              value={priorityMode}
+              onChange={(e) =>
+                setPriorityMode(
+                  e.target.value as
+                    | "NormalOnly"
+                    | "RequestWithApproval"
+                    | "ReceptionOnly",
+                )
+              }
+              className="cq-field"
+            >
+              <option value="RequestWithApproval">
+                {t("ownerSettings.priorityModeRequestWithApproval")}
+              </option>
+              <option value="ReceptionOnly">
+                {t("ownerSettings.priorityModeReceptionOnly")}
+              </option>
+              <option value="NormalOnly">
+                {t("ownerSettings.priorityModeNormalOnly")}
+              </option>
+            </select>
+            <span className="text-xs text-muted-foreground">
+              {t("ownerSettings.priorityModeHint")}
+            </span>
           </label>
           <label className="cq-label">
             <span>{t("ownerSettings.timezone")}</span>

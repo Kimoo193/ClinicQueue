@@ -12,18 +12,19 @@ export type PatientProfile = {
   currentMedications?: string | null;
 };
 
+export type PatientPrescription = {
+  prescriptionId: string;
+  drug: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+};
+
 export type PatientVisit = {
   visitId: string;
   date: string;
-  diagnosis: string;
-  notes: string;
-  prescription?: {
-    prescriptionId: string;
-    drug: string;
-    dose: string;
-    frequency: string;
-    duration: string;
-  } | null;
+  clinicName?: string;
+  prescriptions: PatientPrescription[];
 };
 
 function csrfToken(): string | undefined {

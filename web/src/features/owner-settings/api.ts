@@ -5,6 +5,7 @@ export type ClinicSettings = {
   repeatedAbsenceThreshold: number;
   workingHoursJson: string | null;
   timezone: string;
+  priorityMode: "NormalOnly" | "RequestWithApproval" | "ReceptionOnly";
 };
 
 export type ClinicBranding = {
@@ -78,6 +79,9 @@ function mapSettings(raw: Record<string, unknown>): ClinicSettings {
       (raw.WorkingHoursJson as string | null | undefined) ??
       null,
     timezone: String(raw.timezone ?? raw.Timezone ?? "Africa/Cairo"),
+    priorityMode: String(
+      raw.priorityMode ?? raw.PriorityMode ?? "RequestWithApproval",
+    ) as ClinicSettings["priorityMode"],
   };
 }
 
@@ -127,6 +131,7 @@ export async function patchClinicSettings(
     repeatedAbsenceThreshold: number;
     workingHoursJson: string | null;
     timezone: string;
+    priorityMode: string;
   }>,
 ): Promise<ClinicSettings> {
   const response = await fetch(`/api/v1/clinics/${clinicId}/settings`, {

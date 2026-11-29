@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
+import { getBookingPolicy } from "@/features/patient-bookings/api";
 import { useQueueHub } from "@/features/realtime/QueueHubProvider";
 import { todayInClinicTimezone } from "@/lib/datetime";
 import { ensurePushSubscription } from "@/serviceWorker/push";
@@ -59,6 +60,15 @@ export function PatientQueuePage({
     queryKey: ["my-appointments", "upcoming"],
     queryFn: () => listMyAppointments("upcoming"),
   });
+
+  const policyQuery = useQuery({
+    queryKey: ["booking-policy", clinicId],
+    queryFn: () => getBookingPolicy(clinicId),
+    enabled: Boolean(clinicId),
+  });
+
+  const showUrgentRequest =
+    policyQuery.data?.priorityMode === "RequestWithApproval";
 
   const bookMutation = useMutation({
     mutationFn: createAppointment,
@@ -149,7 +159,7 @@ export function PatientQueuePage({
       clinicId,
       day: todayInClinicTimezone(clinicTimezone),
       method: "WalkIn",
-      possibleUrgentFlag: possibleUrgent,
+      possibleUrgentFlag: showUrgentRequest ? possibleUrgent : false,
     });
   };
 
@@ -194,14 +204,16 @@ export function PatientQueuePage({
 
       <form onSubmit={onSubmit} className="cq-section gap-4">
         <h2 className="cq-section-title">{t("patientQueue.bookSection")}</h2>
-        <label className="cq-check">
-          <input
-            type="checkbox"
-            checked={possibleUrgent}
-            onChange={(e) => setPossibleUrgent(e.target.checked)}
-          />
-          <span>{t("patientQueue.possibleUrgent")}</span>
-        </label>
+        {showUrgentRequest ? (
+          <label className="cq-check">
+            <input
+              type="checkbox"
+              checked={possibleUrgent}
+              onChange={(e) => setPossibleUrgent(e.target.checked)}
+            />
+            <span>{t("patientQueue.possibleUrgent")}</span>
+          </label>
+        ) : null}
 
         {formError ? (
           <p className="cq-alert" role="alert">

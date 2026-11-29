@@ -1,23 +1,54 @@
-export type VisitResponse = {
-  visitId: string;
-  appointmentId: string;
-  treatingDoctorUserId: string;
-  diagnosis: string;
-  notes: string;
-  prescription?: {
-    prescriptionId: string;
-    drug: string;
-    dose: string;
-    frequency: string;
-    duration: string;
-  } | null;
-};
-
 export type TodaySession = {
   queueSessionId: string;
   status: string;
   pauseReason?: string | null;
   pausedAt?: string | null;
+};
+
+export type ConsultationPrescription = {
+  prescriptionId: string;
+  drug: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+};
+
+export type ConsultationVisit = {
+  visitId: string;
+  date: string;
+  diagnosis: string;
+  notes: string;
+  prescriptions: ConsultationPrescription[];
+};
+
+export type ConsultationContext = {
+  appointmentId: string;
+  temporaryNumber: number;
+  realNumber?: number | null;
+  type: "Normal" | "Urgent" | string;
+  status: string;
+  patientLabel?: string | null;
+  fullName?: string | null;
+  /** ISO date (yyyy-MM-dd) or null; age is derived in the UI. */
+  dateOfBirth?: string | null;
+  allergies?: string | null;
+  /** Doctor-only private reminder about this patient (FR-131); never sent to patients. */
+  pinnedNote?: string | null;
+  visit?: ConsultationVisit | null;
+  history: ConsultationVisit[];
+};
+
+export type ConsultationPrescriptionInput = {
+  drug: string;
+  dose?: string;
+  frequency?: string;
+  duration?: string;
+};
+
+export type UpsertConsultationPayload = {
+  diagnosis?: string;
+  notes?: string;
+  prescriptions: ConsultationPrescriptionInput[];
 };
 
 export type DoctorAppointment = {
@@ -135,50 +166,54 @@ export async function resumeSession(
   return (await response.json()) as { queueSessionId: string; status: string };
 }
 
-export async function getVisit(appointmentId: string): Promise<VisitResponse> {
-  const response = await fetch(`/api/v1/appointments/${appointmentId}/visit`, {
-    credentials: "include",
-  });
-  if (!response.ok) {
-    throw new Error(await parseError(response));
-  }
-  return (await response.json()) as VisitResponse;
-}
-
-export async function createVisit(
+export async function getConsultation(
   appointmentId: string,
-  diagnosis: string,
-  notes: string,
-): Promise<{ visitId: string }> {
-  const response = await fetch(`/api/v1/appointments/${appointmentId}/visit`, {
-    method: "POST",
-    credentials: "include",
-    headers: jsonHeaders(),
-    body: JSON.stringify({ diagnosis, notes }),
-  });
+): Promise<ConsultationContext> {
+  const response = await fetch(
+    `/api/v1/appointments/${appointmentId}/consultation`,
+    { credentials: "include" },
+  );
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
-  return (await response.json()) as { visitId: string };
+  return (await response.json()) as ConsultationContext;
 }
 
-export async function issuePrescription(
-  visitId: string,
-  payload: {
-    drug: string;
-    dose: string;
-    frequency: string;
-    duration: string;
-  },
-): Promise<{ prescriptionId: string }> {
-  const response = await fetch(`/api/v1/visits/${visitId}/prescription`, {
-    method: "POST",
-    credentials: "include",
-    headers: jsonHeaders(),
-    body: JSON.stringify(payload),
-  });
+export async function upsertConsultation(
+  appointmentId: string,
+  payload: UpsertConsultationPayload,
+): Promise<ConsultationVisit> {
+  const response = await fetch(
+    `/api/v1/appointments/${appointmentId}/consultation`,
+    {
+      method: "PUT",
+      credentials: "include",
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
+    },
+  );
   if (!response.ok) {
     throw new Error(await parseError(response));
   }
-  return (await response.json()) as { prescriptionId: string };
+  return (await response.json()) as ConsultationVisit;
+}
+
+export async function updatePinnedNote(
+  appointmentId: string,
+  pinnedNote: string,
+): Promise<string | null> {
+  const response = await fetch(
+    `/api/v1/appointments/${appointmentId}/pinned-note`,
+    {
+      method: "PUT",
+      credentials: "include",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ pinnedNote }),
+    },
+  );
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  const body = (await response.json()) as { pinnedNote?: string | null };
+  return body.pinnedNote ?? null;
 }

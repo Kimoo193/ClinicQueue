@@ -2,7 +2,7 @@
   "app": {
     "name": "ClinicQueue",
     "tagline": "إدارة طابور العيادة بذكاء",
-    "activeClinic": "العيادة: {{name}}"
+    "activeClinic": "العيادة: <bdi>{{name}}</bdi>"
   },
   "status": {
     "ready": "الواجهة جاهزة"
@@ -120,7 +120,9 @@
     "offline": "جاري إعادة الاتصال…",
     "type": {
       "normal": "عادي",
-      "urgent": "عاجل"
+      "urgent": "عاجل",
+      "normalFull": "أولوية الزيارة: عادي",
+      "urgentFull": "أولوية الزيارة: عاجل"
     },
     "instruction": {
       "waitHome": "انتظر في المنزل",
@@ -152,9 +154,27 @@
     "markAbsent": "تسجيل غياب",
     "markUrgent": "تعيين عاجل",
     "markNormal": "تعيين عادي",
+    "urgencyPending": "طلب عاجل معلّق",
+    "approveUrgency": "اعتماد العاجل",
+    "rejectUrgency": "رفض الطلب",
     "flaggedUrgent": "عاجل محتمل",
     "instantBadge": "إدخال فوري",
     "onBehalf": "حجز نيابةً عن المريض",
+    "offlineTitle": "مريض جديد (الاسم + الهاتف)",
+    "offlineHint": "للمرضى دون تطبيق. ينشئ سجلًا في العيادة بلا تسجيل دخول — أبلغهم شفهيًا.",
+    "offlineName": "الاسم الكامل",
+    "offlinePhone": "الهاتف",
+    "offlineCreate": "إنشاء مريض",
+    "offlineCreating": "جاري الإنشاء…",
+    "searchTitle": "البحث عن مريض",
+    "searchLabel": "الاسم أو الهاتف",
+    "searchPlaceholder": "ابحث في هذه العيادة…",
+    "search": "بحث",
+    "searching": "جاري البحث…",
+    "noAppBadge": "بلا تطبيق — أبلغ شفهيًا",
+    "usePatient": "استخدم للحجز",
+    "activateAccess": "تفعيل وصول التطبيق",
+    "claimCodeReady": "أعطِ المريض رمز المطالبة: {{code}}",
     "patientRef": "معرِّف عضوية المريض",
     "membershipGuidPlaceholder": "معرِّف-العضوية",
     "type": "نوع الموعد",
@@ -282,6 +302,7 @@
     "bookForDependent": "لفرد مسجَّل من العائلة",
     "bookFor": "فرد العائلة",
     "selectDependent": "اختر فردًا من العائلة",
+    "activeBookingWarning": "لديك بالفعل حجز قادم (انظر أدناه). الحجز مرة أخرى سينشئ زيارة ثانية في نفس اليوم.",
     "typeLegend": "نوع الزيارة",
     "typeNormal": "عادية",
     "typeUrgent": "قد تكون عاجلة",
@@ -406,6 +427,44 @@
       "Absent": "غائب",
       "Cancelled": "ملغى",
       "CarriedOver": "مُرحَّل"
+    },
+    "consultation": {
+      "waiting": "منتظرين:",
+      "emptyRoom": "لا يوجد مريض في الغرفة الآن",
+      "emptyRoomHint": "اختاري المريض التالي من قائمة الانتظار بالأسفل.",
+      "unknownPatient": "مريض",
+      "numberLabel": "رقم {{number}}",
+      "age": "{{age}} سنة",
+      "allergy": "حساسية: {{value}}",
+      "lastVisit": "آخر زيارة",
+      "noHistory": "لا توجد زيارات سابقة",
+      "allVisits": "كل الزيارات ({{count}})",
+      "allVisitsTitle": "كل الزيارات",
+      "visitsCount": "{{count}} زيارات",
+      "closeHistory": "إغلاق",
+      "record": "سجّلي",
+      "optional": "اختياري",
+      "saved": "محفوظ",
+      "autosaving": "لم يُحفظ بعد",
+      "notePlaceholder": "اكتبي أي حاجة تحبي تفتكريها",
+      "prescription": "الروشتة / العلاج",
+      "rxReview": "تقدري تراجعيها بعدين",
+      "rxLinePlaceholder": "اسم الدواء والجرعة",
+      "rxAdd": "أضيفي دواء / روشتة",
+      "rxAddMore": "أضيفي اللي بعده",
+      "removeLine": "حذف السطر",
+      "save": "حفظ",
+      "next": "التالية",
+      "waitingList": "قائمة الانتظار",
+      "pinnedTitle": "ملاحظة مثبتة",
+      "pinnedPrivate": "لا يراها أحد غيرك",
+      "pinnedAdd": "إضافة ملاحظة مثبتة",
+      "pinnedEdit": "تعديل",
+      "pinnedShow": "عرض",
+      "pinnedHide": "إخفاء",
+      "pinnedPlaceholder": "تذكير يظهر في كل مرة يُفتح فيها ملف هذه المريضة",
+      "pinnedSave": "حفظ الملاحظة",
+      "pinnedCancel": "إلغاء"
     }
   },
   "admin": {
@@ -554,6 +613,11 @@
     "autoAbsenceTimeout": "مهلة الغياب التلقائي (دقائق)",
     "repeatedAbsenceThreshold": "تحذير الغياب المتكرر بعد (مرات)",
     "timezone": "المنطقة الزمنية للعيادة (IANA)",
+    "priorityMode": "وضع الأولوية",
+    "priorityModeHint": "كيف يُطلب العاجل: طلب المريض مع موافقة الاستقبال (افتراضي)، الاستقبال فقط، أو لا طابور عاجل.",
+    "priorityModeRequestWithApproval": "المريض يطلب — الاستقبال يوافق",
+    "priorityModeReceptionOnly": "الاستقبال يحدد العاجل فقط",
+    "priorityModeNormalOnly": "بدون طابور عاجل (ترتيب الوصول فقط)",
     "saveSettings": "حفظ قواعد الطابور",
     "settingsSaved": "تم حفظ قواعد الطابور.",
     "brandingTitle": "هوية صفحة المريض",
@@ -572,7 +636,7 @@
   },
   "ownerReports": {
     "title": "تقارير العيادة والموظفين",
-    "subtitle": "الحجم، والغياب، وساعات الذروة، وإيراد الودائع، وحسابات الاستقبال.",
+    "subtitle": "الحجم، والغياب، وساعات الذروة، وحجوزات الودائع، وحسابات الاستقبال.",
     "filters": "نطاق التقرير",
     "from": "من",
     "to": "إلى",
@@ -598,7 +662,7 @@
     "chartVolume": "حجم المرضى",
     "chartAbsence": "معدل الغياب",
     "chartPeaks": "أيام وساعات الذروة",
-    "chartRevenue": "إيراد الودائع",
+    "chartRevenue": "حجوزات الودائع",
     "emptyHistory": "لا يوجد تاريخ كافٍ بعد. واصل أيام التشغيل ثم أعد فتح هذا النطاق.",
     "emptyRevenue": "لا توجد ودائع مؤكدة في هذا النطاق بعد.",
     "insightVolume": "أعلى نقطة في النطاق: {{date}} بعدد {{count}} مواعيد.",
@@ -654,6 +718,7 @@
     "dose": "الجرعة",
     "frequency": "التكرار",
     "duration": "المدة",
-    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}"
+    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}",
+    "noPrescription": "لا توجد روشتة مسجَّلة لهذه الزيارة."
   }
 }

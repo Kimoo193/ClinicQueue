@@ -10,6 +10,7 @@ import { todayInClinicTimezone } from "@/lib/datetime";
 import {
   cancelAppointment,
   createAppointment,
+  getBookingPolicy,
   listDependents,
   listMyAppointments,
   registerDependent,
@@ -66,11 +67,28 @@ export function PatientBookingsPage({
     queryFn: () => listMyAppointments(tab),
   });
 
+  // Independent of the currently selected history tab — used to warn/guard against booking a
+  // second visit for the patient's own record while one is already upcoming (dependents are
+  // tracked separately, so booking for a different family member is unaffected).
+  const myUpcomingQuery = useQuery({
+    queryKey: ["patient-bookings", "upcoming"],
+    queryFn: () => listMyAppointments("upcoming"),
+  });
+
   const dependentsQuery = useQuery({
     queryKey: ["dependents", clinicId],
     queryFn: () => listDependents(clinicId),
     enabled: Boolean(clinicId),
   });
+
+  const policyQuery = useQuery({
+    queryKey: ["booking-policy", clinicId],
+    queryFn: () => getBookingPolicy(clinicId),
+    enabled: Boolean(clinicId),
+  });
+
+  const showUrgentRequest =
+    policyQuery.data?.priorityMode === "RequestWithApproval";
 
   const cancelMutation = useMutation({
     mutationFn: cancelAppointment,
@@ -186,6 +204,10 @@ export function PatientBookingsPage({
       setFormError(t("patientBookings.selectDependent"));
       return;
     }
+    if (bookForSelf && hasActiveSelfBooking) {
+      setFormError(t("patientBookings.activeBookingWarning"));
+      return;
+    }
     if (method === "PhoneDeposit" && !depositProofUrl) {
       setFormError(t("patientBookings.depositProofRequired"));
       return;
@@ -203,6 +225,9 @@ export function PatientBookingsPage({
 
   const appointments = historyQuery.data ?? [];
   const dependents = dependentsQuery.data ?? [];
+  const hasActiveSelfBooking = (myUpcomingQuery.data ?? []).some(
+    (appt) => !appt.dependentId,
+  );
 
   return (
     <section className="cq-page">
@@ -267,6 +292,12 @@ export function PatientBookingsPage({
             </label>
           </fieldset>
 
+          {bookForSelf && hasActiveSelfBooking ? (
+            <p className="cq-callout-info" role="note">
+              {t("patientBookings.activeBookingWarning")}
+            </p>
+          ) : null}
+
           {!bookForSelf ? (
             <label className="cq-label">
               <span>{t("patientBookings.bookFor")}</span>
@@ -290,17 +321,21 @@ export function PatientBookingsPage({
             <legend className="text-sm font-medium">
               {t("patientBookings.typeLegend")}
             </legend>
-            <label className="cq-check">
-              <input
-                type="checkbox"
-                checked={possibleUrgent}
-                onChange={(e) => setPossibleUrgent(e.target.checked)}
-              />
-              <span>{t("patientBookings.typeUrgent")}</span>
-            </label>
-            <p className="text-xs text-muted-foreground">
-              {t("patientBookings.typeUrgentHint")}
-            </p>
+            {showUrgentRequest ? (
+              <>
+                <label className="cq-check">
+                  <input
+                    type="checkbox"
+                    checked={possibleUrgent}
+                    onChange={(e) => setPossibleUrgent(e.target.checked)}
+                  />
+                  <span>{t("patientBookings.typeUrgent")}</span>
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t("patientBookings.typeUrgentHint")}
+                </p>
+              </>
+            ) : null}
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
@@ -351,7 +386,12 @@ export function PatientBookingsPage({
             </label>
           ) : null}
 
-          <Button type="submit" disabled={bookMutation.isPending}>
+          <Button
+            type="submit"
+            disabled={
+              bookMutation.isPending || (bookForSelf && hasActiveSelfBooking)
+            }
+          >
             {bookMutation.isPending
               ? t("patientBookings.booking")
               : t("patientBookings.book")}

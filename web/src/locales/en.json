@@ -2,7 +2,7 @@
   "app": {
     "name": "ClinicQueue",
     "tagline": "Smart clinic queue management",
-    "activeClinic": "Clinic: {{name}}"
+    "activeClinic": "Clinic: <bdi>{{name}}</bdi>"
   },
   "status": {
     "ready": "Web app is ready"
@@ -120,7 +120,9 @@
     "offline": "Reconnecting…",
     "type": {
       "normal": "Normal",
-      "urgent": "Urgent"
+      "urgent": "Urgent",
+      "normalFull": "Visit priority: Normal",
+      "urgentFull": "Visit priority: Urgent"
     },
     "instruction": {
       "waitHome": "Wait at home",
@@ -152,9 +154,27 @@
     "markAbsent": "Mark absent",
     "markUrgent": "Mark urgent",
     "markNormal": "Mark normal",
+    "urgencyPending": "Urgency pending",
+    "approveUrgency": "Approve urgent",
+    "rejectUrgency": "Reject request",
     "flaggedUrgent": "possible urgent",
     "instantBadge": "instant entry",
     "onBehalf": "Book on behalf",
+    "offlineTitle": "New patient (name + phone)",
+    "offlineHint": "For patients without the app. Creates a clinic record with no login — inform them verbally.",
+    "offlineName": "Full name",
+    "offlinePhone": "Phone",
+    "offlineCreate": "Create patient",
+    "offlineCreating": "Creating…",
+    "searchTitle": "Find patient",
+    "searchLabel": "Name or phone",
+    "searchPlaceholder": "Search this clinic…",
+    "search": "Search",
+    "searching": "Searching…",
+    "noAppBadge": "No app — inform verbally",
+    "usePatient": "Use for booking",
+    "activateAccess": "Activate app access",
+    "claimCodeReady": "Give this claim code to the patient: {{code}}",
     "patientRef": "Patient membership ID",
     "membershipGuidPlaceholder": "membership-guid",
     "type": "Appointment type",
@@ -282,6 +302,7 @@
     "bookForDependent": "A registered family member",
     "bookFor": "Family member",
     "selectDependent": "Select a family member",
+    "activeBookingWarning": "You already have an upcoming booking (see below). Booking again will create a second visit for the same day.",
     "typeLegend": "Visit type",
     "typeNormal": "Normal",
     "typeUrgent": "Possibly urgent",
@@ -406,6 +427,44 @@
       "Absent": "Absent",
       "Cancelled": "Cancelled",
       "CarriedOver": "Carried over"
+    },
+    "consultation": {
+      "waiting": "Waiting:",
+      "emptyRoom": "No patient in the room right now",
+      "emptyRoomHint": "Pick the next patient from the waiting list below.",
+      "unknownPatient": "Patient",
+      "numberLabel": "No. {{number}}",
+      "age": "{{age}} yrs",
+      "allergy": "Allergy: {{value}}",
+      "lastVisit": "Last visit",
+      "noHistory": "No previous visits",
+      "allVisits": "All visits ({{count}})",
+      "allVisitsTitle": "All visits",
+      "visitsCount": "{{count}} visits",
+      "closeHistory": "Close",
+      "record": "Record",
+      "optional": "Optional",
+      "saved": "Saved",
+      "autosaving": "Not saved yet",
+      "notePlaceholder": "Write anything you want to remember",
+      "prescription": "Prescription / treatment",
+      "rxReview": "Review later",
+      "rxLinePlaceholder": "Drug name and dose",
+      "rxAdd": "Add drug / prescription",
+      "rxAddMore": "Add another",
+      "removeLine": "Remove line",
+      "save": "Save",
+      "next": "Next",
+      "waitingList": "Waiting list",
+      "pinnedTitle": "Pinned note",
+      "pinnedPrivate": "Only you can see this",
+      "pinnedAdd": "Add pinned note",
+      "pinnedEdit": "Edit",
+      "pinnedShow": "Show",
+      "pinnedHide": "Hide",
+      "pinnedPlaceholder": "A reminder that appears every time this patient's file opens",
+      "pinnedSave": "Save note",
+      "pinnedCancel": "Cancel"
     }
   },
   "admin": {
@@ -475,6 +534,11 @@
     "autoAbsenceTimeout": "Auto-absence timeout (minutes)",
     "repeatedAbsenceThreshold": "Repeated-absence warning after (absences)",
     "timezone": "Clinic timezone (IANA)",
+    "priorityMode": "Priority mode",
+    "priorityModeHint": "How urgency is requested: patient request with approval (default), reception-only, or no urgent queue.",
+    "priorityModeRequestWithApproval": "Patient may request — reception approves",
+    "priorityModeReceptionOnly": "Reception assigns urgent only",
+    "priorityModeNormalOnly": "No urgent queue (arrival order only)",
     "saveSettings": "Save queue rules",
     "settingsSaved": "Queue rules saved.",
     "brandingTitle": "Patient branding",
@@ -493,7 +557,7 @@
   },
   "ownerReports": {
     "title": "Clinic reports & staff",
-    "subtitle": "Volume, absence, peak hours, deposit revenue, and receptionist accounts.",
+    "subtitle": "Volume, absence, peak hours, deposit bookings, and receptionist accounts.",
     "filters": "Report range",
     "from": "From",
     "to": "To",
@@ -512,7 +576,7 @@
     "chartVolume": "Patient volume",
     "chartAbsence": "Absence rate",
     "chartPeaks": "Peak days & hours",
-    "chartRevenue": "Deposit revenue",
+    "chartRevenue": "Deposit bookings",
     "emptyHistory": "Not enough history yet. Keep running clinic days, then reopen this range.",
     "emptyRevenue": "No confirmed deposits in this range yet.",
     "insightVolume": "Busiest point in range: {{date}} with {{count}} appointments.",
@@ -654,6 +718,7 @@
     "dose": "Dose",
     "frequency": "Frequency",
     "duration": "Duration",
-    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}"
+    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}",
+    "noPrescription": "No prescription recorded for this visit."
   }
 }
