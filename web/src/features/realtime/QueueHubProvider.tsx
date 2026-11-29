@@ -52,11 +52,13 @@ export function QueueHubProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId || !clinicId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the connection when auth/clinic is cleared; cleanup of the previous run already ran
       setConnection(null);
       return;
     }
 
-    let disposed = false;
+    const state = { disposed: false };
+    const isDisposed = (): boolean => state.disposed;
     const hub = new HubConnectionBuilder()
       .withUrl("/hubs/queue", { withCredentials: true })
       .withAutomaticReconnect()
@@ -66,26 +68,26 @@ export function QueueHubProvider({ children }: { children: ReactNode }) {
     void (async () => {
       try {
         await hub.start();
-        if (disposed) {
+        if (isDisposed()) {
           await stopHub(hub);
           return;
         }
         await hub.invoke("JoinClinic", clinicId);
-        if (disposed) {
+        if (isDisposed()) {
           await stopHub(hub);
           return;
         }
         setConnection(hub);
       } catch (err: unknown) {
         console.warn("SignalR connect failed", err);
-        if (!disposed) {
+        if (!isDisposed()) {
           setConnection(null);
         }
       }
     })();
 
     return () => {
-      disposed = true;
+      state.disposed = true;
       setConnection(null);
       void stopHub(hub);
     };
@@ -98,6 +100,7 @@ export function QueueHubProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally colocated with its provider
 export function useQueueHub(): QueueHubContextValue {
   return useContext(QueueHubContext);
 }

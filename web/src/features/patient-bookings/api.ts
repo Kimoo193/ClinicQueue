@@ -1,3 +1,4 @@
+import { asString } from "../../lib/coerce";
 export type PatientAppointment = {
   appointmentId: string;
   clinicId: string;
@@ -41,8 +42,9 @@ export async function getBookingPolicy(
   }
   const body = (await response.json()) as Record<string, unknown>;
   return {
-    priorityMode: String(
-      body.priorityMode ?? body.PriorityMode ?? "RequestWithApproval",
+    priorityMode: asString(
+      body.priorityMode ?? body.PriorityMode,
+      "RequestWithApproval",
     ) as PriorityMode,
   };
 }

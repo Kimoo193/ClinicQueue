@@ -258,9 +258,9 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
         pausing={pauseMutation.isPending}
         resuming={resumeMutation.isPending}
         onPause={() => { setPauseOpen(true); }}
-        onResume={() =>
-          session && resumeMutation.mutate(session.queueSessionId)
-        }
+        onResume={() => {
+          if (session) resumeMutation.mutate(session.queueSessionId);
+        }}
       />
 
       {readOnlyClinical ? (
@@ -277,7 +277,7 @@ export function DoctorConsolePage({ readOnlyClinical = false }: Props = {}) {
             </p>
             <p className="text-sm">
               {t("doctor.pausedBannerBody")}
-              {session?.pauseReason ? ` — ${session.pauseReason}` : ""}
+              {session.pauseReason ? ` — ${session.pauseReason}` : ""}
             </p>
           </div>
         </div>

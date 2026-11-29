@@ -16,8 +16,8 @@ export type ConsultationPrescription = {
 export type ConsultationVisit = {
   visitId: string;
   date: string;
-  diagnosis: string;
-  notes: string;
+  diagnosis?: string | null;
+  notes?: string | null;
   prescriptions: ConsultationPrescription[];
 };
 
@@ -25,7 +25,7 @@ export type ConsultationContext = {
   appointmentId: string;
   temporaryNumber: number;
   realNumber?: number | null;
-  type: "Normal" | "Urgent" | string;
+  type: string;
   status: string;
   patientLabel?: string | null;
   fullName?: string | null;
@@ -55,7 +55,7 @@ export type DoctorAppointment = {
   appointmentId: string;
   patientMembershipId?: string | null;
   bookedByUserId: string;
-  type: "Normal" | "Urgent" | string;
+  type: string;
   method: string;
   status: string;
   temporaryNumber: number;

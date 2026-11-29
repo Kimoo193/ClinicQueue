@@ -111,7 +111,7 @@ export function ReceptionDayClosePage() {
     onError: (error: Error) => { setActionError(error.message); },
   });
 
-  const appointments = queueQuery.data ?? [];
+  const appointments = useMemo(() => queueQuery.data ?? [], [queueQuery.data]);
 
   const summary = useMemo(() => {
     let served = 0;

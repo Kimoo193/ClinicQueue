@@ -1,3 +1,4 @@
+import { asString } from "../../lib/coerce";
 export type ClinicSettings = {
   urgentRatio: number;
   headToClinicThreshold: number;
@@ -78,9 +79,10 @@ function mapSettings(raw: Record<string, unknown>): ClinicSettings {
       (raw.workingHoursJson as string | null | undefined) ??
       (raw.WorkingHoursJson as string | null | undefined) ??
       null,
-    timezone: String(raw.timezone ?? raw.Timezone ?? "Africa/Cairo"),
-    priorityMode: String(
-      raw.priorityMode ?? raw.PriorityMode ?? "RequestWithApproval",
+    timezone: asString(raw.timezone ?? raw.Timezone, "Africa/Cairo"),
+    priorityMode: asString(
+      raw.priorityMode ?? raw.PriorityMode,
+      "RequestWithApproval",
     ) as ClinicSettings["priorityMode"],
   };
 }
@@ -115,9 +117,9 @@ export async function getClinicSettings(
     unknown
   >;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
-    name: String(body.name ?? body.Name ?? ""),
-    subdomainSlug: String(body.subdomainSlug ?? body.SubdomainSlug ?? ""),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
+    name: asString(body.name ?? body.Name, ""),
+    subdomainSlug: asString(body.subdomainSlug ?? body.SubdomainSlug, ""),
     settings: mapSettings(settingsRaw),
   };
 }
@@ -162,7 +164,7 @@ export async function getClinicBranding(
     unknown
   >;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
     branding: mapBranding(brandingRaw),
   };
 }
@@ -197,8 +199,8 @@ export async function getClinicQr(clinicId: string): Promise<ClinicQrResponse> {
   if (!response.ok) throw new Error(await parseError(response));
   const body = (await response.json()) as Record<string, unknown>;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
-    subdomainSlug: String(body.subdomainSlug ?? body.SubdomainSlug ?? ""),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
+    subdomainSlug: asString(body.subdomainSlug ?? body.SubdomainSlug, ""),
     qrCodeUrl:
       (body.qrCodeUrl as string | null | undefined) ??
       (body.QrCodeUrl as string | null | undefined) ??

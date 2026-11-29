@@ -51,6 +51,7 @@ export function OwnerSettingsPage() {
   useEffect(() => {
     if (!settingsQuery.data) return;
     const s = settingsQuery.data.settings;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds editable form state from fetched settings; deriving instead would change when user edits are overwritten
     setUrgentRatio(s.urgentRatio);
     setHeadToClinicThreshold(s.headToClinicThreshold);
     setAutoAbsenceTimeoutMinutes(s.autoAbsenceTimeoutMinutes);
@@ -62,6 +63,7 @@ export function OwnerSettingsPage() {
   useEffect(() => {
     if (!brandingQuery.data) return;
     const b = brandingQuery.data.branding;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- seeds editable form state from fetched branding; deriving instead would change when user edits are overwritten
     setLogoUrl(b.logoUrl ?? "");
     setPrimaryColor(b.primaryColor ?? "");
     setSecondaryColor(b.secondaryColor ?? "");

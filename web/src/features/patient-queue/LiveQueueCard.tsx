@@ -31,6 +31,7 @@ const STATUS_DETAIL_I18N: Partial<Record<QueueVisualState, string>> = {
 export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
   const { t } = useTranslation();
   const isYourTurn = model.visualState === "yourTurn";
+  const detailKey = STATUS_DETAIL_I18N[model.visualState];
   const showCount =
     model.countAhead !== null &&
     model.visualState !== "yourTurn" &&
@@ -119,7 +120,7 @@ export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
         role="status"
       >
         <p>{t(STATUS_I18N[model.visualState])}</p>
-        {STATUS_DETAIL_I18N[model.visualState] ? (
+        {detailKey ? (
           <p
             className={cn(
               "mt-1 text-sm font-normal",
@@ -128,7 +129,7 @@ export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
                 : "opacity-90",
             )}
           >
-            {t(STATUS_DETAIL_I18N[model.visualState]!)}
+            {t(detailKey)}
           </p>
         ) : null}
       </div>

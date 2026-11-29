@@ -76,10 +76,8 @@ jobs:
       - name: Test
         run: npx vitest run
 
-      # TODO(T102): make blocking once lint debt is cleared
       - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       - name: Build
         run: npm run build

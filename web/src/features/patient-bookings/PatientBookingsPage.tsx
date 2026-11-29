@@ -133,11 +133,13 @@ export function PatientBookingsPage({
   ) => {
     const uuidRe =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const usable = (value: string | null | undefined) =>
-      Boolean(value?.trim()) && !uuidRe.test(value!.trim());
+    const usable = (value: string | null | undefined): value is string => {
+      const trimmed = value?.trim();
+      return Boolean(trimmed) && !uuidRe.test(trimmed ?? "");
+    };
 
-    if (usable(apiName)) return apiName!.trim();
-    if (usable(apiSlug)) return apiSlug!.trim();
+    if (usable(apiName)) return apiName.trim();
+    if (usable(apiSlug)) return apiSlug.trim();
     const fromMembership = resolveClinicName(memberships, apptClinicId);
     if (usable(fromMembership)) return fromMembership;
     if (

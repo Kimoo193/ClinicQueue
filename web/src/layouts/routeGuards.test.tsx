@@ -260,21 +260,21 @@ describe("route guards", () => {
               },
             ],
             activeClinic,
-            switchClinic: async (clinicId: string) => {
+            switchClinic: (clinicId: string) => {
               if (clinicId === clinicA) {
                 setActiveClinic({
                   id: clinicA,
                   name: "Clinic A",
                   roles: ["Receptionist"],
                 });
-                return "/reception";
+                return Promise.resolve("/reception");
               }
               setActiveClinic({
                 id: clinicB,
                 name: "Clinic B",
                 roles: ["Patient"],
               });
-              return "/app/queue";
+              return Promise.resolve("/app/queue");
             },
           }),
         [activeClinic],

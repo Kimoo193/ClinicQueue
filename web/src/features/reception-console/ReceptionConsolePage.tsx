@@ -59,7 +59,7 @@ function displayNumber(row: ReceptionAppointment): string {
   if (row.realNumber != null) {
     return String(row.realNumber);
   }
-  return `T${row.temporaryNumber}`;
+  return `T${String(row.temporaryNumber)}`;
 }
 
 function deriveMetrics(appointments: ReceptionAppointment[]) {
@@ -387,27 +387,25 @@ export function ReceptionConsolePage({
             </p>
             <p className="text-sm">
               {t("reception.pausedBannerBody")}
-              {session?.pauseReason
+              {session.pauseReason
                 ? ` — ${session.pauseReason}`
                 : ""}
             </p>
           </div>
-          {session ? (
-            <div className="flex shrink-0 flex-col items-stretch gap-1 sm:items-end">
-              <Button
-                type="button"
-                size="lg"
-                className="cq-touch-btn"
-                disabled={resumeMutation.isPending}
-                onClick={() => { resumeMutation.mutate(session.queueSessionId); }}
-              >
-                {resumeMutation.isPending
-                  ? t("reception.resuming")
-                  : t("reception.resume")}
-              </Button>
-              <p className="text-xs opacity-80">{t("reception.resumeHint")}</p>
-            </div>
-          ) : null}
+          <div className="flex shrink-0 flex-col items-stretch gap-1 sm:items-end">
+            <Button
+              type="button"
+              size="lg"
+              className="cq-touch-btn"
+              disabled={resumeMutation.isPending}
+              onClick={() => { resumeMutation.mutate(session.queueSessionId); }}
+            >
+              {resumeMutation.isPending
+                ? t("reception.resuming")
+                : t("reception.resume")}
+            </Button>
+            <p className="text-xs opacity-80">{t("reception.resumeHint")}</p>
+          </div>
         </div>
       ) : null}
 

@@ -149,14 +149,15 @@ export function OwnerReportsPage() {
         ? t("ownerReports.insightAbsenceHigh", { rate: absencePct })
         : t("ownerReports.insightAbsenceOk", { rate: absencePct });
 
+  const firstPeakDay = peakDays[0];
   const peakInsight = !hasPeakHistory
     ? null
-    : peakDays.length > 0
+    : firstPeakDay !== undefined
       ? t("ownerReports.insightPeakDay", {
-          day: peakDayLabel(peakDays[0]!, t),
+          day: peakDayLabel(firstPeakDay, t),
         })
       : t("ownerReports.insightPeakHour", {
-          hour: `${peakHours[0]}:00`,
+          hour: `${String(peakHours[0])}:00`,
         });
 
   const revenueInsight = hasRevenueHistory
@@ -242,9 +243,8 @@ export function OwnerReportsPage() {
                         <span
                           className="cq-chart-bar-fill"
                           style={{
-                            width: `${Math.max(
-                              4,
-                              (point.count / volumeMax) * 100,
+                            width: `${String(
+                              Math.max(4, (point.count / volumeMax) * 100),
                             )}%`,
                           }}
                         />
@@ -270,7 +270,7 @@ export function OwnerReportsPage() {
                     <div
                       className="cq-chart-gauge-fill"
                       style={{
-                        width: `${Math.min(100, Math.max(2, absencePct))}%`,
+                        width: `${String(Math.min(100, Math.max(2, absencePct)))}%`,
                       }}
                     />
                   </div>
@@ -307,7 +307,7 @@ export function OwnerReportsPage() {
                                 className="cq-chart-bar-fill"
                                 data-tone="secondary"
                                 style={{
-                                  width: `${Math.max(20, 100 - index * 18)}%`,
+                                  width: `${String(Math.max(20, 100 - index * 18))}%`,
                                 }}
                               />
                             </span>
@@ -334,7 +334,7 @@ export function OwnerReportsPage() {
                                 className="cq-chart-bar-fill"
                                 data-tone="secondary"
                                 style={{
-                                  width: `${Math.max(20, 100 - index * 18)}%`,
+                                  width: `${String(Math.max(20, 100 - index * 18))}%`,
                                 }}
                               />
                             </span>

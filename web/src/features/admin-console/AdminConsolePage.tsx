@@ -356,7 +356,7 @@ export function AdminConsolePage() {
           </p>
         ) : (
           <ul className="cq-list-plain">
-            {clinicsQuery.data!.items.map((clinic) => (
+            {clinicsQuery.data?.items.map((clinic) => (
               <li key={clinic.clinicId} className="flex flex-col gap-3 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <button

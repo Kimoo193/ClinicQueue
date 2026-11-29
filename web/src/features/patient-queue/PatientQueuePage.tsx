@@ -260,17 +260,15 @@ function AppointmentHero({
     paused,
   });
 
-  const hasReal =
-    appointment.realNumber !== null &&
-    appointment.realNumber !== undefined &&
-    appointment.realNumber > 0;
+  const realNumber = appointment.realNumber;
+  const hasReal = realNumber !== null && realNumber !== undefined && realNumber > 0;
 
   return (
     <LiveQueueCard
       model={{
         appointmentId: appointment.appointmentId,
         displayNumber: hasReal
-          ? appointment.realNumber!
+          ? realNumber
           : appointment.temporaryNumber,
         numberKind: hasReal ? "real" : "temporary",
         countAhead,

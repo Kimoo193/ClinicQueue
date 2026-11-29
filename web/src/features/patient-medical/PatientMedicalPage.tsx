@@ -29,7 +29,7 @@ export function PatientMedicalPage() {
 
   const profileQuery = useQuery({
     queryKey: ["patient-profile", membershipId],
-    queryFn: () => getPatientProfile(membershipId!),
+    queryFn: () => getPatientProfile(membershipId ?? ""),
     enabled: Boolean(membershipId),
   });
 

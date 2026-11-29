@@ -1,3 +1,4 @@
+import { asString } from "../../lib/coerce";
 export type PriorityMode =
   | "NormalOnly"
   | "RequestWithApproval"
@@ -7,7 +8,7 @@ export type ReceptionAppointment = {
   appointmentId: string;
   patientMembershipId?: string | null;
   bookedByUserId: string;
-  type: "Normal" | "Urgent" | string;
+  type: string;
   method: string;
   status: string;
   temporaryNumber: number;
@@ -182,8 +183,9 @@ export async function getBookingPolicy(
   }
   const body = (await response.json()) as Record<string, unknown>;
   return {
-    priorityMode: String(
-      body.priorityMode ?? body.PriorityMode ?? "RequestWithApproval",
+    priorityMode: asString(
+      body.priorityMode ?? body.PriorityMode,
+      "RequestWithApproval",
     ) as PriorityMode,
   };
 }

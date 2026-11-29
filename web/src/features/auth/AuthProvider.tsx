@@ -245,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return createElement(AuthContext.Provider, { value }, children);
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally colocated with its provider
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
@@ -254,6 +255,7 @@ export function useAuth(): AuthContextValue {
 }
 
 /** Active clinic from JWT/session only — never from client UUID input. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally colocated with its provider
 export function useActiveClinic(): ActiveClinic {
   const { activeClinic } = useAuth();
   if (!activeClinic) {
