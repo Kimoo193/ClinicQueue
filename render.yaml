@@ -38,5 +38,4 @@ services:
         sync: false
       - key: Sentry__Environment
         sync: false
-      - key: Sentry__TracesSampleRate
         sync: false

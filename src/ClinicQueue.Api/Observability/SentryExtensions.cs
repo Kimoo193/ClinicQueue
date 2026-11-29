@@ -30,7 +30,9 @@ public static class SentryExtensions
                 : config["Sentry:Environment"];
             options.Release = Assembly.GetEntryAssembly()?
                 .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-            options.TracesSampleRate = config.GetValue("Sentry:TracesSampleRate", 0.0);
+            // Tracing is hard-off: spans from EF/Npgsql can embed SQL text and parameters (PHI).
+            options.TracesSampleRate = 0.0;
+            options.DisableDiagnosticSourceIntegration();
             options.ProfilesSampleRate = 0.0;
 
             options.SendDefaultPii = false;
@@ -38,6 +40,7 @@ public static class SentryExtensions
 
             options.SetBeforeSend(SentryScrubber.ScrubEvent);
             options.SetBeforeBreadcrumb(SentryScrubber.FilterBreadcrumb);
+            options.SetBeforeSendTransaction(SentryScrubber.ScrubTransaction);
         });
 
         return builder;
@@ -59,12 +62,69 @@ public static class SentryExtensions
 
 public static class SentryScrubber
 {
-    private static readonly string[] BlockedBreadcrumbCategories =
-        ["Microsoft.EntityFrameworkCore", "Npgsql"];
+    public const string Redacted = "[redacted]";
+
+    private static readonly HashSet<string> AllowedContexts =
+        new(StringComparer.OrdinalIgnoreCase) { "runtime", "os", "app", "device", "trace" };
 
     public static SentryEvent? ScrubEvent(SentryEvent evt, SentryHint hint)
     {
-        var request = evt.Request;
+        ScrubRequestAndUser(evt.Request, evt);
+
+        // Exception text may embed values (e.g. Npgsql "Key (EmailOrPhone)=(0101234567)").
+        // Keep type, module, stack and mechanism type/handled only.
+        if (evt.SentryExceptions is { } exceptions)
+        {
+            foreach (var ex in exceptions)
+            {
+                ex.Value = Redacted;
+                ex.Mechanism?.Data.Clear();
+                ex.Mechanism?.Meta.Clear();
+            }
+        }
+
+        evt.Message = null;
+        evt.Logger = null;
+        foreach (var key in evt.Contexts.Keys.Where(k => !AllowedContexts.Contains(k)).ToList())
+        {
+            evt.Contexts.Remove(key);
+        }
+
+        // Extra is a read-only view; overwrite each value (breadcrumbs are all dropped by FilterBreadcrumb).
+        foreach (var key in evt.Extra.Keys.ToList())
+        {
+            evt.SetExtra(key, null);
+        }
+
+        return evt;
+    }
+
+    public static SentryTransaction? ScrubTransaction(SentryTransaction tx, SentryHint hint)
+    {
+        ScrubRequestAndUser(tx.Request, tx);
+        tx.Description = null;
+        foreach (var key in tx.Data.Keys.ToList())
+        {
+            tx.SetData(key, null);
+        }
+
+        foreach (var span in tx.Spans)
+        {
+            span.Description = null;
+            foreach (var key in span.Data.Keys.ToList())
+            {
+                span.SetData(key, null);
+            }
+        }
+
+        return tx;
+    }
+
+    /// <summary>Deny by default: no breadcrumb category is known to be PHI-free, so none are kept.</summary>
+    public static Breadcrumb? FilterBreadcrumb(Breadcrumb crumb, SentryHint hint) => null;
+
+    private static void ScrubRequestAndUser(SentryRequest request, IEventLike target)
+    {
         request.Data = null;
         request.Cookies = null;
         request.QueryString = null;
@@ -72,20 +132,6 @@ public static class SentryScrubber
         request.Headers.Clear();
         request.Env.Clear();
         request.Other.Clear();
-
-        evt.User = new SentryUser();
-        return evt;
-    }
-
-    public static Breadcrumb? FilterBreadcrumb(Breadcrumb crumb, SentryHint hint)
-    {
-        var category = crumb.Category;
-        if (category is not null
-            && BlockedBreadcrumbCategories.Any(b => category.StartsWith(b, StringComparison.OrdinalIgnoreCase)))
-        {
-            return null;
-        }
-
-        return crumb;
+        target.User = new SentryUser();
     }
 }

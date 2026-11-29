@@ -1,7 +1,7 @@
-import type { Breadcrumb, ErrorEvent } from "@sentry/react";
+import type { ErrorEvent } from "@sentry/react";
 import { describe, expect, it } from "vitest";
 
-import { beforeBreadcrumb, beforeSend } from "./sentry";
+import { REDACTED, beforeBreadcrumb, beforeSend } from "./sentry";
 
 describe("sentry beforeSend", () => {
   it("strips user data and request query/cookies/headers/body", () => {
@@ -27,27 +27,32 @@ describe("sentry beforeSend", () => {
   });
 });
 
+describe("sentry beforeSend redaction", () => {
+  it("redacts exception values and message but keeps the type", () => {
+    const event = {
+      message: "patient 0101234567 failed",
+      extra: { phone: "0101234567" },
+      breadcrumbs: [{ category: "ui.click" }],
+      exception: {
+        values: [{ type: "ApiError", value: "Key (EmailOrPhone)=(0101234567) exists" }],
+      },
+    } as unknown as ErrorEvent;
+
+    const out = beforeSend(event);
+
+    expect(out.exception?.values?.[0]?.type).toBe("ApiError");
+    expect(out.exception?.values?.[0]?.value).toBe(REDACTED);
+    expect(JSON.stringify(out)).not.toContain("0101234567");
+    expect(out.extra).toBeUndefined();
+    expect(out.breadcrumbs).toBeUndefined();
+  });
+});
+
 describe("sentry beforeBreadcrumb", () => {
-  it("drops console breadcrumbs", () => {
-    expect(beforeBreadcrumb({ category: "console", message: "patient Jane" })).toBeNull();
-  });
-
-  it("keeps only method and status for fetch/xhr breadcrumbs", () => {
-    const crumb: Breadcrumb = {
-      category: "fetch",
-      data: { url: "/api?q=Jane", method: "POST", status_code: 500, body: "x" },
-    };
-    expect(beforeBreadcrumb(crumb)?.data).toEqual({
-      method: "POST",
-      status_code: 500,
-    });
-  });
-
-  it("strips query strings from navigation breadcrumbs", () => {
-    const out = beforeBreadcrumb({
-      category: "navigation",
-      data: { from: "/a?x=1", to: "/b?name=Jane" },
-    });
-    expect(out?.data).toEqual({ from: "/a", to: "/b" });
-  });
+  it.each(["console", "fetch", "xhr", "navigation", "ui.click"])(
+    "drops %s breadcrumbs (deny by default)",
+    (category) => {
+      expect(beforeBreadcrumb({ category, data: { url: "/a?name=Jane" } })).toBeNull();
+    },
+  );
 });

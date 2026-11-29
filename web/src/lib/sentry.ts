@@ -1,5 +1,7 @@
 import * as Sentry from "@sentry/react";
 
+export const REDACTED = "[redacted]";
+
 /** Strips the query string and fragment from a URL, keeping origin + path. */
 function stripQuery(url: string): string {
   return url.split(/[?#]/, 1)[0] ?? url;
@@ -7,10 +9,18 @@ function stripQuery(url: string): string {
 
 /**
  * Removes anything that could carry PHI before an event leaves the browser:
- * user data, request query strings/cookies/headers/bodies and URL query strings.
+ * user data, exception text, request query strings/cookies/headers/bodies and URL query strings.
  */
 export function beforeSend<T extends Sentry.ErrorEvent>(event: T): T {
   delete event.user;
+  delete event.extra;
+  delete event.contexts?.["custom"];
+  delete event.breadcrumbs;
+  // Error text may embed PHI (names, phones in API error messages): keep type + stack only.
+  for (const exception of event.exception?.values ?? []) {
+    exception.value = REDACTED;
+  }
+  if (event.message !== undefined) event.message = REDACTED;
   if (event.request) {
     if (event.request.url) {
       event.request.url = stripQuery(event.request.url);
@@ -23,36 +33,8 @@ export function beforeSend<T extends Sentry.ErrorEvent>(event: T): T {
   return event;
 }
 
-/** Drops console breadcrumbs and reduces network/navigation ones to non-PHI fields. */
-export function beforeBreadcrumb(
-  breadcrumb: Sentry.Breadcrumb,
-): Sentry.Breadcrumb | null {
-  if (breadcrumb.category === "console") return null;
-  if (breadcrumb.category === "fetch" || breadcrumb.category === "xhr") {
-    const { method, status_code } = (breadcrumb.data ?? {}) as {
-      method?: string;
-      status_code?: number;
-    };
-    return {
-      ...breadcrumb,
-      data: {
-        ...(method ? { method } : {}),
-        ...(status_code ? { status_code } : {}),
-      },
-    };
-  }
-  if (breadcrumb.category === "navigation" && breadcrumb.data) {
-    const { from, to } = breadcrumb.data as { from?: string; to?: string };
-    return {
-      ...breadcrumb,
-      data: {
-        ...(from ? { from: stripQuery(from) } : {}),
-        ...(to ? { to: stripQuery(to) } : {}),
-      },
-    };
-  }
-  return breadcrumb;
-}
+/** Deny by default: no breadcrumb category is known to be PHI-free, so none are kept. */
+export const beforeBreadcrumb: (breadcrumb: Sentry.Breadcrumb) => null = () => null;
 
 export const sentryEnabled = Boolean(import.meta.env.VITE_SENTRY_DSN);
 
