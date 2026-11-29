@@ -124,7 +124,7 @@ public static class ArrivalEndpoints
         try
         {
             var result = await handler.HandleAsync(
-                new CallNextCommand(id, clinicId.Value),
+                new CallNextCommand(id, clinicId.Value, httpContext.User.ResolveUserId()),
                 cancellationToken);
 
             await TryPublishSessionPositionsAsync(
