@@ -1,4 +1,5 @@
 import { apiFetch, parseError } from "@/lib/api";
+import { TERMS_VERSION } from "@/features/legal/legalVersion";
 
 import type {
   AuthUserResponse,
@@ -30,7 +31,8 @@ export async function loginRequest(
 export async function registerRequest(
   emailOrPhone: string,
   password: string,
-  clinicId?: string,
+  clinicId: string | undefined,
+  acceptTerms: boolean,
 ): Promise<void> {
   const response = await apiFetch("/api/v1/auth/register", {
     method: "POST",
@@ -39,6 +41,8 @@ export async function registerRequest(
       emailOrPhone,
       password,
       clinicId: clinicId ?? null,
+      acceptTerms,
+      termsVersion: TERMS_VERSION,
     }),
   });
 

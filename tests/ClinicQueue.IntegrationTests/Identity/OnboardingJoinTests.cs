@@ -59,11 +59,11 @@ public sealed class OnboardingJoinTests(Infrastructure.PostgresFixture fixture)
 
         // Bare registration (no clinicId) → global identity with zero memberships.
         var email = $"join-{Guid.NewGuid():N}@test.local";
-        var register = await client.PostAsJsonAsync("/api/v1/auth/register", new { emailOrPhone = email, password = Password });
+        var register = await client.PostAsJsonAsync("/api/v1/auth/register", new { emailOrPhone = email, password = Password, acceptTerms = true, termsVersion = ClinicQueue.Application.Identity.Auth.LegalDocuments.CurrentVersion });
         register.StatusCode.Should().Be(HttpStatusCode.Created, await register.Content.ReadAsStringAsync());
 
         // Login with no clinic → identity-only token (no clinic_id claim), exactly the onboarding state.
-        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { emailOrPhone = email, password = Password });
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { emailOrPhone = email, password = Password, acceptTerms = true, termsVersion = ClinicQueue.Application.Identity.Auth.LegalDocuments.CurrentVersion });
         login.StatusCode.Should().Be(HttpStatusCode.OK, await login.Content.ReadAsStringAsync());
         var token = ExtractCookie(login, TokenService.AccessCookieName);
 

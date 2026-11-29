@@ -33,7 +33,7 @@ public sealed record SearchPatientsQuery(Guid ClinicId, string Term);
 
 public sealed record ActivatePatientAccessCommand(Guid ClinicId, Guid ActorUserId, Guid MembershipId);
 
-public sealed record ClaimAccountCommand(string Token, string Password);
+public sealed record ClaimAccountCommand(string Token, string Password, string TermsVersion);
 
 public interface ICreateOfflinePatientHandler
 {
@@ -335,6 +335,8 @@ public sealed class ClaimAccountHandler : IClaimAccountHandler
 
         user.PasswordHash = _passwordHasher.Hash(command.Password);
         user.HasAppAccess = true;
+        user.TermsAcceptedAt = DateTime.UtcNow;
+        user.TermsVersion = command.TermsVersion;
         user.ClaimTokenHash = null;
         user.ClaimTokenExpiresAt = null;
 

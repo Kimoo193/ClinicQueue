@@ -367,6 +367,7 @@ test.describe("S8 · Onboarding via QR", () => {
       )
       .first()
       .fill(PASSWORD);
+    await page.locator("#accept-terms").check();
     await page.locator('form button[type="submit"]').click();
 
     await page.waitForURL(

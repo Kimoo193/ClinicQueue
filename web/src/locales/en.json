@@ -81,7 +81,13 @@
       "Doctor": "Doctor",
       "ClinicOwner": "Clinic owner",
       "SuperAdmin": "Platform admin"
-    }
+    },
+    "acceptTermsPrefix": "I agree to the",
+    "termsLink": "Terms of Service",
+    "privacyLink": "Privacy Policy",
+    "acceptTermsAnd": "and",
+    "acceptTermsNewTab": "(opens in a new tab)",
+    "acceptTermsRequired": "You must accept the Terms of Service and Privacy Policy to create an account."
   },
   "patientQueue": {
     "title": "Your place in line",
@@ -720,5 +726,103 @@
     "duration": "Duration",
     "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}",
     "noPrescription": "No prescription recorded for this visit."
+  },
+  "legal": {
+    "draftNotice": "Draft — pending legal review",
+    "draftNoticeDetail": "This text is a plain-language draft. It is not final and has not been reviewed by a lawyer.",
+    "version": "Version {{version}}",
+    "backHome": "Back to home",
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "This page explains, in plain language, what ClinicQueue does with your information when you use a clinic's queue and booking service.",
+      "sections": [
+        {
+          "heading": "What we collect",
+          "body": [
+            "Identity and contact: your name (when the clinic records it), phone number or email, and your password (stored only as a one-way hash).",
+            "Queue and booking data: your bookings, queue numbers, arrival and visit times, and whether you attended.",
+            "Medical records entered by the clinic: diagnoses, clinical notes, prescriptions and similar information that the clinic's doctor or staff add to your file."
+          ]
+        },
+        {
+          "heading": "Why we use it",
+          "body": [
+            "To book you, place you in the queue and tell you when it is your turn.",
+            "To let the clinic care for you and keep your medical file.",
+            "To keep the service secure and to keep a record of who accessed health information."
+          ]
+        },
+        {
+          "heading": "Who can see it",
+          "body": [
+            "Only staff of the clinic you visit, and only what their role needs: receptionists see booking details; the treating doctor and the clinic owner can see your medical file.",
+            "Clinics are separated from each other. One clinic cannot see another clinic's patients.",
+            "You can see your own bookings and prescriptions, but you never see the doctor's clinical notes in the app."
+          ]
+        },
+        {
+          "heading": "How long we keep it",
+          "body": [
+            "Your account and booking data are kept while your account is active and as long as the clinic needs them to care for you.",
+            "Medical records are kept for the period the clinic is required to keep them. The exact periods will be confirmed in the final version of this policy."
+          ]
+        },
+        {
+          "heading": "Your rights",
+          "body": [
+            "Access: you can ask to see the personal data we hold about you.",
+            "Correction: you can ask us to fix information that is wrong.",
+            "Deletion: you can ask us to delete your account and data. Some medical records may need to be kept by the clinic; we will tell you if so."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "body": [
+            "For any privacy request or question, contact the clinic you visit or the ClinicQueue team. Contact details will be added in the final version."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "intro": "These terms describe the rules for using ClinicQueue. By creating an account you confirm that you have read them.",
+      "sections": [
+        {
+          "heading": "What the service is",
+          "body": [
+            "ClinicQueue helps clinics manage bookings and waiting queues, and helps patients follow their place in the queue.",
+            "It is not an emergency service. In an emergency, contact emergency services or go to the nearest hospital."
+          ]
+        },
+        {
+          "heading": "Your account",
+          "body": [
+            "Give accurate information and keep your password private. You are responsible for activity under your account.",
+            "Tell the clinic or us if you think someone else is using your account."
+          ]
+        },
+        {
+          "heading": "Using the service",
+          "body": [
+            "Do not misuse the service, try to access other people's data, or interfere with its operation.",
+            "Book only for yourself or for someone you are authorised to act for. Missed bookings may be handled under the clinic's own attendance rules."
+          ]
+        },
+        {
+          "heading": "Health information",
+          "body": [
+            "Your health information is handled as described in the Privacy Policy.",
+            "The clinic, not ClinicQueue, is responsible for medical advice and treatment."
+          ]
+        },
+        {
+          "heading": "Changes and contact",
+          "body": [
+            "We may update these terms and the Privacy Policy. When they change, we will ask you to accept the new version.",
+            "For questions, contact the clinic you visit or the ClinicQueue team. Contact details will be added in the final version."
+          ]
+        }
+      ]
+    }
   }
 }

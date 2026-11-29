@@ -51,7 +51,8 @@ export type AuthContextValue = {
   register: (
     emailOrPhone: string,
     password: string,
-    clinicId?: string,
+    clinicId: string | undefined,
+    acceptTerms: boolean,
   ) => Promise<void>;
   logout: () => Promise<void>;
   switchClinic: (clinicId: string) => Promise<string>;
@@ -196,9 +197,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (
       emailOrPhone: string,
       password: string,
-      clinicId?: string,
+      clinicId: string | undefined,
+      acceptTerms: boolean,
     ): Promise<void> => {
-      await registerRequest(emailOrPhone, password, clinicId);
+      await registerRequest(emailOrPhone, password, clinicId, acceptTerms);
     },
     [],
   );

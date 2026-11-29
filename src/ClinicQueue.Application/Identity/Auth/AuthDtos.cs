@@ -2,7 +2,12 @@ using FluentValidation;
 
 namespace ClinicQueue.Application.Identity.Auth;
 
-public sealed record RegisterRequest(string EmailOrPhone, string Password, Guid? ClinicId = null);
+public sealed record RegisterRequest(
+    string EmailOrPhone,
+    string Password,
+    Guid? ClinicId = null,
+    bool AcceptTerms = false,
+    string? TermsVersion = null);
 public sealed record LoginRequest(string EmailOrPhone, string Password, Guid? ClinicId = null);
 
 /// <summary>One clinic the user is an active member of (for the client's clinic switcher).</summary>
@@ -30,6 +35,7 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .NotEmpty()
             .MinimumLength(8)
             .MaximumLength(128);
+        this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
     }
 }
 

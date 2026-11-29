@@ -144,7 +144,7 @@ public sealed class OfflinePatientTests(Infrastructure.PostgresFixture fixture)
             new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false });
         using var claimResponse = await claimClient.PostAsJsonAsync(
             "/api/v1/auth/claim",
-            new { token = claimToken, password = "Test@1234" });
+            new { token = claimToken, password = "Test@1234", acceptTerms = true, termsVersion = ClinicQueue.Application.Identity.Auth.LegalDocuments.CurrentVersion });
         claimResponse.StatusCode.Should().Be(HttpStatusCode.OK);
 
         await using var db2 = OwnerContext();
@@ -300,7 +300,7 @@ public sealed class OfflinePatientTests(Infrastructure.PostgresFixture fixture)
 
         using var anon = factory.CreateClient(options);
         using var claim = await anon.PostAsJsonAsync(
-            "/api/v1/auth/claim", new { token = claimToken, password = "Test@1234" });
+            "/api/v1/auth/claim", new { token = claimToken, password = "Test@1234", acceptTerms = true, termsVersion = ClinicQueue.Application.Identity.Auth.LegalDocuments.CurrentVersion });
         claim.StatusCode.Should().Be(HttpStatusCode.Conflict);
         var claimBody = await claim.Content.ReadAsStringAsync();
         claimBody.Should().Contain(ClinicQueue.Application.Identity.Patients.ActivatePatientAccessHandler.SharedIdentityMessage);

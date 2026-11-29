@@ -126,6 +126,7 @@ public class AppDbContext : DbContext, IAppDbContext
         // Nullable: offline (reception-created) patients have no password until claimed (FR-120/124).
         e.Property(x => x.PasswordHash).HasMaxLength(500);
         e.Property(x => x.ClaimTokenHash).HasMaxLength(128);
+        e.Property(x => x.TermsVersion).HasMaxLength(20);
         e.HasIndex(x => x.ClaimTokenHash);
     }
 

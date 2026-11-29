@@ -16,15 +16,20 @@ export function RegisterPage() {
 
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const onSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
+    if (!acceptTerms) {
+      setError(t("auth.acceptTermsRequired"));
+      return;
+    }
     setError(null);
     setPending(true);
     try {
-      await register(emailOrPhone, password, preselectedClinicId);
+      await register(emailOrPhone, password, preselectedClinicId, acceptTerms);
       const result = await login(emailOrPhone, password, preselectedClinicId);
       if (result.kind === "choose-clinic") {
         void navigate("/login", { replace: true });
@@ -76,13 +81,46 @@ export function RegisterPage() {
         </label>
         <p className="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
 
+        <div className="cq-check items-start">
+          <input
+            id="accept-terms"
+            type="checkbox"
+            checked={acceptTerms}
+            onChange={(e) => { setAcceptTerms(e.target.checked); }}
+            aria-required="true"
+            className="mt-0.5"
+          />
+          <label htmlFor="accept-terms">
+            {t("auth.acceptTermsPrefix")}{" "}
+            <Link
+              to="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${t("auth.termsLink")} ${t("auth.acceptTermsNewTab")}`}
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              {t("auth.termsLink")}
+            </Link>{" "}
+            {t("auth.acceptTermsAnd")}{" "}
+            <Link
+              to="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`${t("auth.privacyLink")} ${t("auth.acceptTermsNewTab")}`}
+              className="text-primary underline-offset-2 hover:underline"
+            >
+              {t("auth.privacyLink")}
+            </Link>
+          </label>
+        </div>
+
         {error ? (
           <p className="cq-alert" role="alert">
             {error}
           </p>
         ) : null}
 
-        <Button type="submit" disabled={pending} className="w-full">
+        <Button type="submit" disabled={pending || !acceptTerms} className="w-full">
           {pending ? t("auth.registering") : t("auth.register")}
         </Button>
       </form>

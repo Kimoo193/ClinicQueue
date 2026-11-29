@@ -35,6 +35,12 @@ public class User : BaseEntity
 
     public DateTime? ClaimTokenExpiresAt { get; set; }
 
+    /// <summary>UTC time the person accepted the Privacy Policy and Terms; null if never recorded (pre-existing, reception-created or staff-provisioned accounts).</summary>
+    public DateTime? TermsAcceptedAt { get; set; }
+
+    /// <summary>Version of the legal documents accepted (see LegalDocuments.CurrentVersion).</summary>
+    public string? TermsVersion { get; set; }
+
     public ICollection<ClinicMembership> Memberships { get; set; } = new List<ClinicMembership>();
 
     public ICollection<RefreshToken> RefreshTokens { get; set; } = new List<RefreshToken>();

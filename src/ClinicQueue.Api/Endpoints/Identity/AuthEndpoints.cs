@@ -63,7 +63,11 @@ public static class AuthEndpoints
         return group;
     }
 
-    public sealed record ClaimAccountRequest(string Token, string Password);
+    public sealed record ClaimAccountRequest(
+        string Token,
+        string Password,
+        bool AcceptTerms = false,
+        string? TermsVersion = null);
 
     public sealed class ClaimAccountRequestValidator : AbstractValidator<ClaimAccountRequest>
     {
@@ -71,6 +75,7 @@ public static class AuthEndpoints
         {
             RuleFor(x => x.Token).NotEmpty().MaximumLength(200);
             RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+            this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
         }
     }
 
@@ -89,7 +94,7 @@ public static class AuthEndpoints
         try
         {
             var userId = await handler.HandleAsync(
-                new Application.Identity.Patients.ClaimAccountCommand(request.Token, request.Password),
+                new Application.Identity.Patients.ClaimAccountCommand(request.Token, request.Password, request.TermsVersion!),
                 cancellationToken);
             return Results.Ok(new { userId });
         }
@@ -199,7 +204,9 @@ public static class AuthEndpoints
         var user = new User
         {
             EmailOrPhone = normalized,
-            PasswordHash = passwordHasher.Hash(request.Password)
+            PasswordHash = passwordHasher.Hash(request.Password),
+            TermsAcceptedAt = DateTime.UtcNow,
+            TermsVersion = request.TermsVersion
         };
         db.Users.Add(user);
         await db.SaveChangesAsync(cancellationToken);

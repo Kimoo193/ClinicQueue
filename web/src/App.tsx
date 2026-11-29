@@ -25,6 +25,8 @@ import { ClinicEntryPage } from "@/pages/ClinicEntryPage";
 import { FindClinicPage } from "@/pages/FindClinicPage";
 import { ForbiddenPage } from "@/pages/ForbiddenPage";
 import { LandingPage } from "@/pages/LandingPage";
+import { PrivacyPage } from "@/pages/PrivacyPage";
+import { TermsPage } from "@/pages/TermsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,6 +44,8 @@ function AppRoutes() {
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="find-clinic" element={<FindClinicPage />} />
         <Route path="choose-clinic" element={<ChooseClinicPage />} />
         <Route path="r/:clinicSlug" element={<ClinicEntryPage />} />
