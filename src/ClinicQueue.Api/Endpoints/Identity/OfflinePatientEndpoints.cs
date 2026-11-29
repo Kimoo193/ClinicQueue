@@ -119,6 +119,10 @@ public static class OfflinePatientEndpoints
                 cancellationToken);
             return Results.Ok(result);
         }
+        catch (InvalidOperationException ex) when (ex.Message == ActivatePatientAccessHandler.SharedIdentityMessage)
+        {
+            return Results.Conflict(new { title = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);

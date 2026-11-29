@@ -203,12 +203,18 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
 {
     private static readonly TimeSpan ClaimWindow = TimeSpan.FromHours(72);
 
+    /// <summary>Message surfaced (as 409) when the identity is shared with another clinic.</summary>
+    public const string SharedIdentityMessage =
+        "This patient is registered at another clinic; they must activate their own account.";
+
     private readonly IAppDbContext _db;
+    private readonly IPrivilegedDbContext _privilegedDb;
     private readonly IAuditWriter _audit;
 
-    public ActivatePatientAccessHandler(IAppDbContext db, IAuditWriter audit)
+    public ActivatePatientAccessHandler(IAppDbContext db, IPrivilegedDbContext privilegedDb, IAuditWriter audit)
     {
         _db = db;
+        _privilegedDb = privilegedDb;
         _audit = audit;
     }
 
@@ -230,6 +236,19 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
         if (user.HasAppAccess)
         {
             throw new InvalidOperationException("This patient already has app access.");
+        }
+
+        // The offline identity is global (looked up by phone), so another clinic may share it.
+        // Minting a claim token here would hand that clinic's staff a way to take over an identity
+        // that also holds memberships elsewhere. ClinicMemberships is under RLS, so the app-role
+        // context cannot see other clinics' rows; this existence check MUST use the BYPASSRLS
+        // context. It computes a boolean only — no other-tenant data is read out or returned.
+        var sharedWithOtherClinic = await _privilegedDb.ClinicMemberships.AnyAsync(
+            m => m.UserId == user.Id && m.ClinicId != command.ClinicId,
+            cancellationToken);
+        if (sharedWithOtherClinic)
+        {
+            throw new InvalidOperationException(SharedIdentityMessage);
         }
 
         var raw = OfflinePatient.NewToken();

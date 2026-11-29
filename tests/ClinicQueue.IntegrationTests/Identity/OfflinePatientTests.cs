@@ -153,4 +153,71 @@ public sealed class OfflinePatientTests(Infrastructure.PostgresFixture fixture)
         user.PasswordHash.Should().NotBeNullOrEmpty();
         user.ClaimTokenHash.Should().BeNull();
     }
+
+    private async Task<(Guid ClinicId, Guid ReceptionistId)> SeedClinicWithReceptionistAsync(AppDbContext db)
+    {
+        var clinicId = Guid.NewGuid();
+        var receptionist = new User
+        {
+            EmailOrPhone = $"rx-{Guid.NewGuid():N}@test.local",
+            PasswordHash = "x",
+            HasAppAccess = true,
+        };
+        db.Users.Add(receptionist);
+        db.Clinics.Add(new Clinic
+        {
+            Id = clinicId,
+            Name = "Shared Phone Clinic",
+            Specialty = "OB/GYN",
+            SubdomainSlug = $"sp-{Guid.NewGuid():N}"[..18],
+            Timezone = "Africa/Cairo",
+        });
+        await db.SaveChangesAsync();
+        db.ClinicMemberships.Add(new ClinicMembership
+        {
+            ClinicId = clinicId,
+            UserId = receptionist.Id,
+            Role = ClinicRole.Receptionist,
+            Status = MembershipStatus.Active,
+        });
+        await db.SaveChangesAsync();
+        return (clinicId, receptionist.Id);
+    }
+
+    [Fact]
+    public async Task Activate_is_refused_when_offline_identity_is_shared_with_another_clinic()
+    {
+        await using var db = OwnerContext();
+        await db.Database.MigrateAsync();
+        var (clinicA, receptionistA) = await SeedClinicWithReceptionistAsync(db);
+        var (clinicB, receptionistB) = await SeedClinicWithReceptionistAsync(db);
+
+        await using var factory = new Infrastructure.AppRoleApiFactory(fixture);
+        var options = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false };
+        using var clientA = factory.CreateClient(options);
+        clientA.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(receptionistA, clinicA, Roles.Receptionist));
+        using var clientB = factory.CreateClient(options);
+        clientB.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(receptionistB, clinicB, Roles.Receptionist));
+
+        var phone = $"011{Random.Shared.NextInt64(10000000, 99999999)}";
+        using var createA = await clientA.PostAsJsonAsync("/api/v1/patients", new { name = "Shared Patient", phone });
+        createA.StatusCode.Should().Be(HttpStatusCode.Created);
+        var userId = (await createA.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("userId").GetGuid();
+
+        using var createB = await clientB.PostAsJsonAsync("/api/v1/patients", new { name = "Shared Patient", phone });
+        createB.StatusCode.Should().Be(HttpStatusCode.Created);
+        var createdB = await createB.Content.ReadFromJsonAsync<JsonElement>();
+        createdB.GetProperty("userId").GetGuid().Should().Be(userId, "identity is reused by phone");
+        var membershipB = createdB.GetProperty("membershipId").GetGuid();
+
+        using var activate = await clientB.PostAsync($"/api/v1/patients/{membershipB}/activate-access", null);
+        activate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        await using var verifyDb = OwnerContext();
+        var user = await verifyDb.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        user.ClaimTokenHash.Should().BeNull("no claim token may be minted for a cross-clinic shared identity");
+        user.ClaimTokenExpiresAt.Should().BeNull();
+    }
 }
