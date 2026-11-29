@@ -8,6 +8,7 @@ using ClinicQueue.Api.Endpoints.Platform;
 using ClinicQueue.Api.Endpoints.Queue;
 using ClinicQueue.Api.Hubs;
 using ClinicQueue.Api.Middleware;
+using ClinicQueue.Api.Observability;
 using ClinicQueue.Api.Endpoints.Reporting;
 using ClinicQueue.Application.Identity;
 using ClinicQueue.Application.Identity.Auth;
@@ -28,6 +29,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Optional error tracking: no-op unless Sentry:Dsn is configured. Events are PHI-scrubbed.
+builder.AddClinicQueueSentry();
 
 // Secrets (connection strings, JWT signing key, VAPID keys) come from environment /
 // Docker secrets in Production (see docker/.env.example) and from user-secrets in
@@ -118,6 +122,10 @@ app.UseStaticFiles();
 app.UseCors(CorsExtensions.DefaultPolicy);
 app.UseRateLimiter();
 app.UseAuthentication();
+if (builder.Configuration.IsSentryEnabled())
+{
+    app.UseClinicQueueSentryTenantTag();
+}
 app.UseMiddleware<CsrfMiddleware>();
 app.UseAuthorization();
 

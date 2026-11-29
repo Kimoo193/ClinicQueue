@@ -5,7 +5,8 @@
     "activeClinic": "Clinic: <bdi>{{name}}</bdi>"
   },
   "status": {
-    "ready": "Web app is ready"
+    "ready": "Web app is ready",
+    "unexpectedError": "Something went wrong. Please reload the page."
   },
   "language": {
     "ar": "العربية",

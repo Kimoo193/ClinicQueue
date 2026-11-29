@@ -23,6 +23,7 @@
     <ProjectReference Include="..\..\src\ClinicQueue.Domain\ClinicQueue.Domain.csproj" />
     <ProjectReference Include="..\..\src\ClinicQueue.Application\ClinicQueue.Application.csproj" />
     <ProjectReference Include="..\..\src\ClinicQueue.Infrastructure\ClinicQueue.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ClinicQueue.Api\ClinicQueue.Api.csproj" />
   </ItemGroup>
 
 </Project>

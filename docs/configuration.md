@@ -25,6 +25,11 @@ Keys below are read by the running API or Compose. Verify against `appsettings.j
 | `Database:ApplyMigrationsOnStartup` | Dev auto-migrate | `false` by default; only applied when Development **and** true |
 | `Cors:AllowedOrigins` | Browser origins | Empty array → deny cross-origin; Compose can set index `0` from env |
 | `OpenApi:EnableUi` | Force OpenAPI UI | Production maps OpenAPI/Scalar only if Dev **or** this is `true` |
+| `Sentry:Dsn` | Optional Sentry error tracking (`Sentry__Dsn`) | Unset/empty → Sentry is not initialised at all. Never commit a DSN |
+| `Sentry:Environment` | Sentry environment tag (`Sentry__Environment`) | Defaults to `ASPNETCORE_ENVIRONMENT` |
+| `Sentry:TracesSampleRate` | Performance tracing sample rate (`Sentry__TracesSampleRate`) | Default `0` (off). Profiling is never enabled |
+
+Sentry privacy (health data): `SendDefaultPii=false`, request bodies are never captured, and a `BeforeSend` scrubber removes request URL/query/headers/cookies/data/env and user data from every event; EF Core and Npgsql breadcrumbs are dropped. Events carry only exception type/message/stack, route, method and an opaque `clinic_id` tag. Release comes from the assembly informational version.
 
 Environment variable form uses `__` nesting, e.g. `ConnectionStrings__Default`, `Jwt__SigningKey` (as in Compose).
 
@@ -39,6 +44,7 @@ Environment variable form uses `__` nesting, e.g. `ConnectionStrings__Default`, 
 | `JWT_SIGNING_KEY` | `Jwt__SigningKey` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push |
 | `CORS_ALLOWED_ORIGIN` | Optional single origin (`Cors__AllowedOrigins__0`) |
+| `Sentry__Dsn` / `Sentry__Environment` / `Sentry__TracesSampleRate` | Optional API error tracking (commented out by default) |
 | `CLINICQUEUE_ALERT_WEBHOOK` | Optional health-monitor alerts |
 | `CLINICQUEUE_BACKUP_PASSPHRASE_FILE` / `CLINICQUEUE_BACKUP_OFFSITE` | Backup overlay |
 
@@ -75,3 +81,5 @@ and even then superusers/`BYPASSRLS` roles skip it). Three roles separate these 
 - Vite proxy targets are hardcoded in `web/vite.config.ts` (`localhost:8080`).
 - UI clinic id may be stored in browser localStorage by the shell (not an auth boundary — JWT `clinic_id` is).
 - Optional `web/.env` is unused for API base URL when using the Vite proxy (same-origin `/api`).
+
+- `VITE_SENTRY_DSN` — optional, **build-time**. When unset the web app does not initialise Sentry (and does not add its error boundary). When set: no session replay, no tracing, all `dataCollection` categories (user info, cookies, headers, bodies, URL query params) disabled, `beforeSend` strips `user` and request query/cookies/headers/data, and `beforeBreadcrumb` drops console breadcrumbs and reduces fetch/xhr breadcrumbs to method + status. Note `@sentry/react` v11 has no `sendDefaultPii` option; `dataCollection` replaces it.

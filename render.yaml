@@ -33,3 +33,10 @@ services:
         sync: false
       - key: Vapid__PrivateKey
         sync: false
+      # Optional error tracking; leave unset to disable.
+      - key: Sentry__Dsn
+        sync: false
+      - key: Sentry__Environment
+        sync: false
+      - key: Sentry__TracesSampleRate
+        sync: false

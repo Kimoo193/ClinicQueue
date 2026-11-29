@@ -5,7 +5,8 @@
     "activeClinic": "العيادة: <bdi>{{name}}</bdi>"
   },
   "status": {
-    "ready": "الواجهة جاهزة"
+    "ready": "الواجهة جاهزة",
+    "unexpectedError": "حدث خطأ غير متوقع. يرجى إعادة تحميل الصفحة."
   },
   "language": {
     "ar": "العربية",
