@@ -126,7 +126,7 @@ public sealed class CloseDaySessionHandler : ICloseDaySessionHandler
 
         foreach (var noShow in depositNoShows)
         {
-            _carryOver.CarryOver(noShow, nextSession, closing);
+            await _carryOver.CarryOverAsync(noShow, nextSession, closing, cancellationToken);
             carried.Add(noShow.Id);
         }
 

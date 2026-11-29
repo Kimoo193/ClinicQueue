@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ClinicQueue.Application.Abstractions;
 using ClinicQueue.Application.Notifications;
 using ClinicQueue.Application.Queue.Positioning;
@@ -35,7 +34,7 @@ public sealed class QueueHub : Hub
 
     private async Task EnsureClinicMembershipAsync(Guid clinicId)
     {
-        var userId = ResolveUserId();
+        var userId = Context.User.ResolveUserId();
         if (userId is null)
         {
             throw new HubException("Authentication required.");
@@ -46,8 +45,8 @@ public sealed class QueueHub : Hub
             return;
         }
 
-        var jwtClinicRaw = Context.User?.FindFirstValue(JwtTenantProvider.ClinicIdClaimType);
-        if (Guid.TryParse(jwtClinicRaw, out var jwtClinicId) && jwtClinicId != clinicId)
+        var jwtClinicId = Context.User.ResolveClinicId();
+        if (jwtClinicId is not null && jwtClinicId != clinicId)
         {
             throw new HubException("clinic_id claim does not match the requested clinic.");
         }
@@ -61,13 +60,6 @@ public sealed class QueueHub : Hub
         {
             throw new HubException("Not a member of this clinic.");
         }
-    }
-
-    private Guid? ResolveUserId()
-    {
-        var raw = Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
-                  ?? Context.User?.FindFirstValue("sub");
-        return Guid.TryParse(raw, out var userId) ? userId : null;
     }
 }
 

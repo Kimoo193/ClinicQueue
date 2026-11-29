@@ -39,6 +39,11 @@ public static class ClinicEndpoints
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("UpdateClinicBranding");
 
+        group.MapGet("/clinics/{clinicId:guid}/booking-policy", GetBookingPolicyAsync)
+            .RequireAuthorization()
+            .WithName("GetClinicBookingPolicy")
+            .WithSummary("Priority mode for booking UI (patient and staff)");
+
         group.MapGet("/clinics/{clinicId:guid}/settings", GetSettingsAsync)
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("GetClinicSettings");
@@ -92,7 +97,8 @@ public static class ClinicEndpoints
             clinic.SubdomainSlug,
             clinic.LogoUrl,
             clinic.PrimaryColor,
-            clinic.SecondaryColor));
+            clinic.SecondaryColor,
+            clinic.PriorityMode.ToString()));
     }
 
     // WHY PrivilegedDbContext (BYPASSRLS): clinic sign-up is anonymous — there is no authenticated
@@ -271,9 +277,32 @@ public static class ClinicEndpoints
                 clinic.AutoAbsenceTimeoutMinutes,
                 clinic.RepeatedAbsenceThreshold,
                 clinic.WorkingHoursJson,
-                clinic.Timezone
+                clinic.Timezone,
+                priorityMode = clinic.PriorityMode.ToString()
             }
         });
+    }
+
+    private static async Task<IResult> GetBookingPolicyAsync(
+        Guid clinicId,
+        HttpContext httpContext,
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var tenantCheck = EnsureJwtClinic(httpContext, clinicId);
+        if (tenantCheck is not null)
+        {
+            return tenantCheck;
+        }
+
+        var clinic = await db.Clinics.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == clinicId, cancellationToken);
+        if (clinic is null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(new { clinicId, priorityMode = clinic.PriorityMode.ToString() });
     }
 
     private static async Task<IResult> UpdateSettingsAsync(
@@ -309,6 +338,11 @@ public static class ClinicEndpoints
         if (request.RepeatedAbsenceThreshold.HasValue) clinic.RepeatedAbsenceThreshold = request.RepeatedAbsenceThreshold.Value;
         if (request.WorkingHoursJson is not null) clinic.WorkingHoursJson = request.WorkingHoursJson;
         if (request.Timezone is not null) clinic.Timezone = request.Timezone;
+        if (request.PriorityMode is not null
+            && Enum.TryParse<PriorityMode>(request.PriorityMode, ignoreCase: true, out var mode))
+        {
+            clinic.PriorityMode = mode;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         await audit.WriteAsync(
@@ -329,7 +363,8 @@ public static class ClinicEndpoints
                 clinic.AutoAbsenceTimeoutMinutes,
                 clinic.RepeatedAbsenceThreshold,
                 clinic.WorkingHoursJson,
-                clinic.Timezone
+                clinic.Timezone,
+                priorityMode = clinic.PriorityMode.ToString()
             }
         });
     }

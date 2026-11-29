@@ -17,5 +17,6 @@ public class Visit : ClinicScopedEntity
 
     public string Notes { get; set; } = string.Empty;
 
-    public Prescription? Prescription { get; set; }
+    /// <summary>Prescription lines for this visit — a doctor may add several, one per medication (FR-082).</summary>
+    public ICollection<Prescription> Prescriptions { get; set; } = new List<Prescription>();
 }

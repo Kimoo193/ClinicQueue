@@ -83,6 +83,8 @@ builder.Services.AddValidatorsFromAssemblyContaining<RegisterDependentRequestVal
 builder.Services.AddValidatorsFromAssemblyContaining<UpdateSubscriptionRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<SubmitRatingRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<InviteReceptionistRequestValidator>();
+// Endpoint-local validators (e.g. claim account, offline patient) live in the Api assembly.
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default") ?? string.Empty;
 var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? string.Empty;
@@ -150,6 +152,7 @@ v1.MapGet("/status", () => Results.Ok(new
 v1.MapAuthEndpoints();
 v1.MapClinicEndpoints();
 v1.MapMembershipEndpoints();
+v1.MapOfflinePatientEndpoints();
 v1.MapClinicSearchEndpoints();
 v1.MapBookingEndpoints();
 v1.MapArrivalEndpoints();

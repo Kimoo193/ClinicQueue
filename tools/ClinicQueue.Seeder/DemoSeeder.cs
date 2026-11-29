@@ -378,9 +378,9 @@ public sealed class DemoSeeder
     /// for patient1/2/3 so the medical screen and doctor console have content.</summary>
     private async Task SeedGhadaMedicalAsync(AppDbContext db, SeededIds ids)
     {
-        db.PatientProfiles.Add(NewProfile(ids.Patient1Membership, "O+", "Gestational diabetes (2023)", "Penicillin", "Folic acid"));
-        db.PatientProfiles.Add(NewProfile(ids.Patient2Membership, "A-", null, "None known", null));
-        db.PatientProfiles.Add(NewProfile(ids.Patient3Membership, "B+", "Hypothyroidism", "None known", "Levothyroxine 50mcg"));
+        db.PatientProfiles.Add(NewProfile(ids.Patient1Membership, "سارة أحمد", new DateOnly(1992, 3, 4), "O+", "Gestational diabetes (2023)", "Penicillin", "Folic acid"));
+        db.PatientProfiles.Add(NewProfile(ids.Patient2Membership, "منى خليل", new DateOnly(1997, 6, 15), "A-", null, "None known", null));
+        db.PatientProfiles.Add(NewProfile(ids.Patient3Membership, "هند سالم", new DateOnly(1988, 11, 20), "B+", "Hypothyroidism", "None known", "Levothyroxine 50mcg"));
         await db.SaveChangesAsync();
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
@@ -565,10 +565,12 @@ public sealed class DemoSeeder
         return appt;
     }
 
-    private static PatientProfile NewProfile(Guid membershipId, string? blood, string? chronic, string? allergies, string? meds) => new()
+    private static PatientProfile NewProfile(Guid membershipId, string? fullName, DateOnly? dob, string? blood, string? chronic, string? allergies, string? meds) => new()
     {
         ClinicId = DemoSeederClinicOf(membershipId),
         ClinicMembershipId = membershipId,
+        FullName = fullName,
+        DateOfBirth = dob,
         BloodType = blood,
         ChronicConditions = chronic,
         Allergies = allergies,

@@ -61,7 +61,7 @@ public sealed class DepositCarryOverJob
 
             foreach (var item in group.OrderBy(x => x.Appointment.TemporaryNumber))
             {
-                _carryOver.CarryOver(item.Appointment, nextSession, closing);
+                await _carryOver.CarryOverAsync(item.Appointment, nextSession, closing, cancellationToken);
                 _logger.LogInformation(
                     "Deposit no-show {AppointmentId} auto-carried from closed session {SessionId}",
                     item.Appointment.Id,

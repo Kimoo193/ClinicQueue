@@ -19,8 +19,20 @@ public class Appointment : ClinicScopedEntity
 
     public AppointmentType Type { get; set; } = AppointmentType.Normal;
 
-    /// <summary>Patient-submitted advisory flag only — does not set Type to Urgent.</summary>
+    /// <summary>Legacy patient "possible urgent" input — maps to UrgencyRequested (FR-112).</summary>
     public bool PossibleUrgentFlag { get; set; }
+
+    /// <summary>Patient asked for urgent priority (FR-112). Does not set Type alone.</summary>
+    public bool UrgencyRequested { get; set; }
+
+    /// <summary>Urgency workflow status. Type=Urgent iff Approved (FR-116).</summary>
+    public UrgencyStatus UrgencyStatus { get; set; } = UrgencyStatus.None;
+
+    public Guid? UrgencyDecidedBy { get; set; }
+
+    public DateTime? UrgencyDecidedAt { get; set; }
+
+    public string? UrgencyRejectReason { get; set; }
 
     public AppointmentMethod Method { get; set; } = AppointmentMethod.WalkIn;
 

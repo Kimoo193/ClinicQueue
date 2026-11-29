@@ -70,7 +70,27 @@ public sealed record ReceptionAppointmentDto(
     bool DepositConfirmed = false,
     // Human identifier (patient email/phone) so reception can recognise who is next,
     // not a raw membership GUID. Null for dependent bookings with no linked user.
-    string? PatientLabel = null);
+    string? PatientLabel = null,
+    /// <summary>False for reception-created offline patients — inform verbally (FR-122).</summary>
+    bool HasAppAccess = true,
+    bool UrgencyRequested = false,
+    string UrgencyStatus = "None",
+    string? UrgencyRejectReason = null);
+
+public sealed record RejectUrgencyRequest(string? Reason = null);
+
+public sealed record UrgencyDecisionResponse(
+    Guid AppointmentId,
+    string Type,
+    string UrgencyStatus);
+
+public sealed class RejectUrgencyRequestValidator : AbstractValidator<RejectUrgencyRequest>
+{
+    public RejectUrgencyRequestValidator()
+    {
+        RuleFor(x => x.Reason).MaximumLength(500).When(x => x.Reason is not null);
+    }
+}
 
 public sealed class CreateAppointmentRequestValidator : AbstractValidator<CreateAppointmentRequest>
 {

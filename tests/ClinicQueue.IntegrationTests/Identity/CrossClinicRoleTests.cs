@@ -24,7 +24,7 @@ namespace ClinicQueue.IntegrationTests.Identity;
 public sealed class CrossClinicRoleTests(Infrastructure.PostgresFixture fixture)
 {
     private const string Password = "Password123!";
-    private const string ReceptionistEndpoint = "/api/v1/appointments/today"; // RequireAuthorization(Receptionist)
+    private const string ReceptionistEndpoint = "/api/v1/appointments/today"; // RequireAuthorization(ClinicStaff); tested here with a Receptionist token
 
     private AppDbContext CreateContext()
     {

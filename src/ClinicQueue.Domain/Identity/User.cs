@@ -9,13 +9,31 @@ public class User : BaseEntity
 {
     public string EmailOrPhone { get; set; } = string.Empty;
 
-    public string PasswordHash { get; set; } = string.Empty;
+    /// <summary>
+    /// BCrypt hash. Nullable: a reception-created (offline) patient has no credentials until the
+    /// account is claimed (FR-120/124).
+    /// </summary>
+    public string? PasswordHash { get; set; }
 
     public int FailedLoginAttempts { get; set; }
 
     public DateTime? LockedUntil { get; set; }
 
     public bool IsSuperAdmin { get; set; }
+
+    /// <summary>
+    /// False for a reception-created patient with no login credentials — such a user must never be
+    /// sent a notification (FR-122/123). Registered/claimed users are true.
+    /// </summary>
+    public bool HasAppAccess { get; set; } = true;
+
+    /// <summary>The receptionist who created this offline record, if any (FR-120).</summary>
+    public Guid? CreatedByUserId { get; set; }
+
+    /// <summary>SHA-256 hash of a one-time in-clinic account-claim code (FR-124); null when inactive.</summary>
+    public string? ClaimTokenHash { get; set; }
+
+    public DateTime? ClaimTokenExpiresAt { get; set; }
 
     public ICollection<ClinicMembership> Memberships { get; set; } = new List<ClinicMembership>();
 

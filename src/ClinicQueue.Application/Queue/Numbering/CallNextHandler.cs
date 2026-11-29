@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Identity.Patients;
 using ClinicQueue.Application.Platform;
 using ClinicQueue.Application.Queue.Notifications;
 using ClinicQueue.Domain.Notifications;
@@ -78,19 +79,23 @@ public sealed class CallNextHandler : ICallNextHandler
         appointment.Status = AppointmentStatus.Inside;
         appointment.CalledAt = DateTime.UtcNow;
 
-        _db.OutboxNotifications.Add(new OutboxNotification
+        if (await AppAccessNotificationGate.RecipientHasAppAccessAsync(
+                _db, appointment.BookedByUserId, cancellationToken))
         {
-            ClinicId = command.ClinicId,
-            RecipientUserId = appointment.BookedByUserId,
-            Type = NotificationType.YourTurn,
-            PayloadJson = JsonSerializer.Serialize(new
+            _db.OutboxNotifications.Add(new OutboxNotification
             {
-                appointmentId = appointment.Id,
-                realNumber = appointment.RealNumber,
-                instruction = "yourTurn"
-            }, QueueNotificationRules.CamelCaseJson),
-            Status = OutboxNotificationStatus.Pending
-        });
+                ClinicId = command.ClinicId,
+                RecipientUserId = appointment.BookedByUserId,
+                Type = NotificationType.YourTurn,
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    appointmentId = appointment.Id,
+                    realNumber = appointment.RealNumber,
+                    instruction = "yourTurn"
+                }, QueueNotificationRules.CamelCaseJson),
+                Status = OutboxNotificationStatus.Pending
+            });
+        }
 
         await _db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);

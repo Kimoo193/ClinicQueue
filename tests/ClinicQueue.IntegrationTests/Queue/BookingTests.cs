@@ -101,9 +101,10 @@ public sealed class BookingTests(Infrastructure.PostgresFixture fixture)
             .ToListAsync();
 
         outbox.Should().ContainSingle(n => n.Type == NotificationType.BookingConfirmation);
-        outbox[0].Status.Should().Be(OutboxNotificationStatus.Pending);
-        outbox[0].PayloadJson.Should().Contain(appointment.Id.ToString());
-        outbox[0].PayloadJson.Should().Contain("temporaryNumber");
+        var confirmation = outbox.Single(n => n.Type == NotificationType.BookingConfirmation);
+        confirmation.Status.Should().Be(OutboxNotificationStatus.Pending);
+        confirmation.PayloadJson.Should().Contain(appointment.Id.ToString());
+        confirmation.PayloadJson.Should().Contain("temporaryNumber");
     }
 
     [Fact]

@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ClinicQueue.Application.Medical;
 using ClinicQueue.Infrastructure.Authorization;
 using ClinicQueue.Infrastructure.Tenancy;
@@ -80,6 +79,8 @@ public static class ProfileEndpoints
                     ctx.Value.ClinicId,
                     membershipId,
                     ctx.Value.UserId,
+                    request.FullName,
+                    request.DateOfBirth,
                     request.BloodType,
                     request.ChronicConditions,
                     request.Allergies,
@@ -114,15 +115,14 @@ public static class ProfileEndpoints
 
     private static (Guid ClinicId, Guid UserId)? ResolveActor(HttpContext httpContext)
     {
-        var clinicRaw = httpContext.User.FindFirstValue(JwtTenantProvider.ClinicIdClaimType);
-        var userRaw = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                      ?? httpContext.User.FindFirstValue("sub");
+        var clinicId = httpContext.User.ResolveClinicId();
+        var userId = httpContext.User.ResolveUserId();
 
-        if (Guid.TryParse(clinicRaw, out var clinicId) && Guid.TryParse(userRaw, out var userId))
+        if (clinicId is null || userId is null)
         {
-            return (clinicId, userId);
+            return null;
         }
 
-        return null;
+        return (clinicId.Value, userId.Value);
     }
 }

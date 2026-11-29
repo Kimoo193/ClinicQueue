@@ -51,10 +51,52 @@ public static class AuthEndpoints
             .WithName("GetAuthMe")
             .WithSummary("Return the current identity, active clinic context, and memberships");
 
+        auth.MapPost("/claim", ClaimAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(Middleware.RateLimitingPolicies.Login)
+            .WithName("ClaimAccount")
+            .WithSummary("Complete an in-clinic claim: set password and enable app access");
+
         auth.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
             .WithSummary("Revoke refresh token and clear auth cookies");
         return group;
+    }
+
+    public sealed record ClaimAccountRequest(string Token, string Password);
+
+    public sealed class ClaimAccountRequestValidator : AbstractValidator<ClaimAccountRequest>
+    {
+        public ClaimAccountRequestValidator()
+        {
+            RuleFor(x => x.Token).NotEmpty().MaximumLength(200);
+            RuleFor(x => x.Password).NotEmpty().MinimumLength(8).MaximumLength(128);
+        }
+    }
+
+    private static async Task<IResult> ClaimAsync(
+        ClaimAccountRequest request,
+        IValidator<ClaimAccountRequest> validator,
+        Application.Identity.Patients.IClaimAccountHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        try
+        {
+            var userId = await handler.HandleAsync(
+                new Application.Identity.Patients.ClaimAccountCommand(request.Token, request.Password),
+                cancellationToken);
+            return Results.Ok(new { userId });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
     }
 
     private static async Task<IResult> MeAsync(
@@ -119,9 +161,19 @@ public static class AuthEndpoints
         }
 
         var normalized = request.EmailOrPhone.Trim().ToLowerInvariant();
-        var exists = await db.Users.AnyAsync(u => u.EmailOrPhone == normalized, cancellationToken);
-        if (exists)
+        var existing = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.EmailOrPhone == normalized, cancellationToken);
+        if (existing is not null)
         {
+            if (!existing.HasAppAccess)
+            {
+                return Results.Conflict(new
+                {
+                    title = "Account exists — activate in clinic",
+                    detail = "This phone already has a reception-created record. Ask reception to activate app access, then claim with the code they give you."
+                });
+            }
+
             return Results.Conflict(new { title = "Account already exists." });
         }
 
@@ -199,6 +251,13 @@ public static class AuthEndpoints
                 title: "Account locked",
                 detail: "Too many failed login attempts. Try again later.",
                 statusCode: StatusCodes.Status423Locked);
+        }
+
+        // A reception-created (offline) account has no credentials until claimed in clinic (FR-120/124):
+        // there is nothing to verify, so it cannot be used to log in.
+        if (!user.HasAppAccess || string.IsNullOrEmpty(user.PasswordHash))
+        {
+            return Results.Unauthorized();
         }
 
         if (!passwordHasher.Verify(request.Password, user.PasswordHash))

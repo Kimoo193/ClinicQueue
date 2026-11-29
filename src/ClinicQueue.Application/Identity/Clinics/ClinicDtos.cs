@@ -19,7 +19,8 @@ public sealed record PublicClinicProfileResponse(
     string SubdomainSlug,
     string? LogoUrl,
     string? PrimaryColor,
-    string? SecondaryColor);
+    string? SecondaryColor,
+    string PriorityMode = "RequestWithApproval");
 
 public sealed record UpdateBrandingRequest(string? LogoUrl, string? PrimaryColor, string? SecondaryColor);
 
@@ -29,7 +30,8 @@ public sealed record UpdateSettingsRequest(
     int? AutoAbsenceTimeoutMinutes,
     int? RepeatedAbsenceThreshold,
     string? WorkingHoursJson,
-    string? Timezone);
+    string? Timezone,
+    string? PriorityMode);
 
 public sealed class CreateClinicRequestValidator : AbstractValidator<CreateClinicRequest>
 {
@@ -61,5 +63,9 @@ public sealed class UpdateSettingsRequestValidator : AbstractValidator<UpdateSet
         RuleFor(x => x.AutoAbsenceTimeoutMinutes).InclusiveBetween(1, 240).When(x => x.AutoAbsenceTimeoutMinutes.HasValue);
         RuleFor(x => x.RepeatedAbsenceThreshold).InclusiveBetween(1, 20).When(x => x.RepeatedAbsenceThreshold.HasValue);
         RuleFor(x => x.Timezone).MaximumLength(100).When(x => x.Timezone is not null);
+        RuleFor(x => x.PriorityMode)
+            .Must(m => m is null or "NormalOnly" or "RequestWithApproval" or "ReceptionOnly")
+            .WithMessage("PriorityMode must be NormalOnly, RequestWithApproval, or ReceptionOnly.")
+            .When(x => x.PriorityMode is not null);
     }
 }

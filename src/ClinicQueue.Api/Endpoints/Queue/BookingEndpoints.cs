@@ -45,6 +45,16 @@ public static class BookingEndpoints
             .RequireAuthorization(Policies.Patient)
             .WithName("ListDependents");
 
+        group.MapPost("/appointments/{id:guid}/urgency/approve", ApproveUrgencyAsync)
+            .RequireAuthorization(Policies.Receptionist)
+            .RequireRateLimiting(Middleware.RateLimitingPolicies.Sensitive)
+            .WithName("ApproveUrgency");
+
+        group.MapPost("/appointments/{id:guid}/urgency/reject", RejectUrgencyAsync)
+            .RequireAuthorization(Policies.Receptionist)
+            .RequireRateLimiting(Middleware.RateLimitingPolicies.Sensitive)
+            .WithName("RejectUrgency");
+
         return group;
     }
 
@@ -142,6 +152,10 @@ public static class BookingEndpoints
                 title = "Duplicate active booking",
                 detail = "An active appointment already exists for this patient on the requested day."
             });
+        }
+        catch (UrgencyRequestRejectedException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("closed", StringComparison.OrdinalIgnoreCase))
         {
@@ -278,6 +292,10 @@ public static class BookingEndpoints
                 detail = "An active appointment already exists for this patient on the requested day."
             });
         }
+        catch (UrgencyRequestRejectedException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
         catch (InvalidOperationException ex) when (ex.Message.Contains("closed", StringComparison.OrdinalIgnoreCase))
         {
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
@@ -348,6 +366,12 @@ public static class BookingEndpoints
                 statusCode: StatusCodes.Status403Forbidden);
         }
 
+        var userId = ResolveUserId(httpContext);
+        if (userId is null)
+        {
+            return Results.Unauthorized();
+        }
+
         if (!TryParseType(request.Type, out var type, out var typeError))
         {
             return Results.ValidationProblem(new Dictionary<string, string[]>
@@ -359,9 +383,91 @@ public static class BookingEndpoints
         try
         {
             var result = await handler.HandleAsync(
-                new SetAppointmentTypeCommand(id, clinicId.Value, type),
+                new SetAppointmentTypeCommand(id, clinicId.Value, userId.Value, type),
                 cancellationToken);
             return Results.Ok(new SetAppointmentTypeResponse(result.AppointmentId, result.Type.ToString()));
+        }
+        catch (UrgencyRequestRejectedException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    private static async Task<IResult> ApproveUrgencyAsync(
+        Guid id,
+        IApproveUrgencyHandler handler,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var clinicId = ResolveClinicId(httpContext);
+        var userId = ResolveUserId(httpContext);
+        if (clinicId is null || userId is null)
+        {
+            return Results.Problem(
+                detail: "clinic_id claim and an authenticated user are required.",
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new ApproveUrgencyCommand(id, clinicId.Value, userId.Value),
+                cancellationToken);
+            return Results.Ok(new UrgencyDecisionResponse(
+                result.AppointmentId,
+                result.Type,
+                result.UrgencyStatus));
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
+
+    private static async Task<IResult> RejectUrgencyAsync(
+        Guid id,
+        RejectUrgencyRequest request,
+        IValidator<RejectUrgencyRequest> validator,
+        IRejectUrgencyHandler handler,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        var clinicId = ResolveClinicId(httpContext);
+        var userId = ResolveUserId(httpContext);
+        if (clinicId is null || userId is null)
+        {
+            return Results.Problem(
+                detail: "clinic_id claim and an authenticated user are required.",
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new RejectUrgencyCommand(id, clinicId.Value, userId.Value, request.Reason),
+                cancellationToken);
+            return Results.Ok(new UrgencyDecisionResponse(
+                result.AppointmentId,
+                result.Type,
+                result.UrgencyStatus));
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
         {

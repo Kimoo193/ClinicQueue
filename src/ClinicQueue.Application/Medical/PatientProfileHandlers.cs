@@ -15,6 +15,8 @@ public sealed record UpdatePatientProfileCommand(
     Guid ClinicId,
     Guid TargetMembershipId,
     Guid ActorUserId,
+    string? FullName,
+    DateOnly? DateOfBirth,
     string? BloodType,
     string? ChronicConditions,
     string? Allergies,
@@ -90,6 +92,8 @@ public sealed class GetPatientProfileHandler : IGetPatientProfileHandler
     internal static PatientProfileResponse ToResponse(Guid membershipId, PatientProfile? profile) =>
         new(
             membershipId,
+            profile?.FullName,
+            profile?.DateOfBirth,
             profile?.BloodType,
             profile?.ChronicConditions,
             profile?.Allergies,
@@ -155,6 +159,8 @@ public sealed class UpdatePatientProfileHandler : IUpdatePatientProfileHandler
 
     private static void ApplyFields(PatientProfile profile, UpdatePatientProfileCommand command)
     {
+        profile.FullName = command.FullName?.Trim();
+        profile.DateOfBirth = command.DateOfBirth;
         profile.BloodType = command.BloodType?.Trim();
         profile.ChronicConditions = command.ChronicConditions?.Trim();
         profile.Allergies = command.Allergies?.Trim();

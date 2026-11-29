@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Identity.Patients;
 using ClinicQueue.Application.Platform;
 using ClinicQueue.Application.Queue.Notifications;
 using ClinicQueue.Application.Queue.Sessions;
@@ -95,6 +96,7 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
             membershipId,
             patientOfRecordKey,
             clinic.HeadToClinicThreshold,
+            clinic.PriorityMode,
             cancellationToken);
     }
 
@@ -168,6 +170,7 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
         Guid? membershipId,
         Guid patientOfRecordKey,
         int headToClinicThreshold,
+        PriorityMode priorityMode,
         CancellationToken cancellationToken)
     {
         // Snapshot peer instructions before insert so FR-071 can detect WaitHome → HeadToClinic
@@ -194,8 +197,6 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
                 PatientMembershipId = membershipId,
                 DependentId = command.DependentId,
                 BookedByUserId = command.BookedByUserId,
-                Type = AppointmentType.Normal,
-                PossibleUrgentFlag = command.PossibleUrgentFlag,
                 Method = command.Method,
                 TemporaryNumber = nextTemp + 1,
                 Status = AppointmentStatus.Booked,
@@ -203,6 +204,11 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
                     ? command.DepositProofUrl
                     : null
             };
+
+            UrgencyWorkflow.ApplyPatientRequest(
+                appointment,
+                priorityMode,
+                command.PossibleUrgentFlag);
 
             var outbox = new OutboxNotification
             {
@@ -220,7 +226,13 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
             };
 
             _db.Appointments.Add(appointment);
-            _db.OutboxNotifications.Add(outbox);
+            OutboxNotification? outboxAttached = null;
+            if (await AppAccessNotificationGate.RecipientHasAppAccessAsync(
+                    _db, command.BookedByUserId, cancellationToken))
+            {
+                _db.OutboxNotifications.Add(outbox);
+                outboxAttached = outbox;
+            }
 
             try
             {
@@ -240,32 +252,38 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
                 PostgresUniqueViolation.Matches(ex, ActiveMembershipIndexHint)
                 || PostgresUniqueViolation.Matches(ex, ActiveDependentIndexHint))
             {
-                DetachFailedBookingAttempt(appointment, outbox);
+                DetachFailedBookingAttempt(appointment, outboxAttached);
                 throw new DuplicateActiveBookingException(patientOfRecordKey, command.Day);
             }
             catch (DbUpdateException ex) when (
                 attempt < MaxTemporaryNumberAttempts
                 && PostgresUniqueViolation.Matches(ex, TemporaryNumberConstraintHint))
             {
-                DetachFailedBookingAttempt(appointment, outbox);
+                DetachFailedBookingAttempt(appointment, outboxAttached);
             }
         }
 
         throw new InvalidOperationException("Could not assign a temporary number; please retry.");
     }
 
-    private void DetachFailedBookingAttempt(Appointment appointment, OutboxNotification outbox)
+    private void DetachFailedBookingAttempt(Appointment appointment, OutboxNotification? outbox)
     {
         // Prefer Detach over Remove — these rows were never committed.
         if (_db is DbContext ctx)
         {
             ctx.Entry(appointment).State = EntityState.Detached;
-            ctx.Entry(outbox).State = EntityState.Detached;
+            if (outbox is not null)
+            {
+                ctx.Entry(outbox).State = EntityState.Detached;
+            }
             return;
         }
 
         _db.Appointments.Remove(appointment);
-        _db.OutboxNotifications.Remove(outbox);
+        if (outbox is not null)
+        {
+            _db.OutboxNotifications.Remove(outbox);
+        }
     }
 }
 
