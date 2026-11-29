@@ -93,6 +93,11 @@ public static class AuthEndpoints
                 cancellationToken);
             return Results.Ok(new { userId });
         }
+        catch (InvalidOperationException ex) when (
+            ex.Message == Application.Identity.Patients.ActivatePatientAccessHandler.SharedIdentityMessage)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
         catch (InvalidOperationException ex)
         {
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);

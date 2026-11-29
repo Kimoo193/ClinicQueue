@@ -121,7 +121,7 @@ public static class OfflinePatientEndpoints
         }
         catch (InvalidOperationException ex) when (ex.Message == ActivatePatientAccessHandler.SharedIdentityMessage)
         {
-            return Results.Conflict(new { title = ex.Message });
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
         }
         catch (InvalidOperationException ex)
         {

@@ -5,6 +5,7 @@ using ClinicQueue.Application.Queue.Numbering;
 using ClinicQueue.Domain.Identity;
 using ClinicQueue.Domain.Medical;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ClinicQueue.Application.Identity.Patients;
 
@@ -102,6 +103,11 @@ public sealed class CreateOfflinePatientHandler : ICreateOfflinePatientHandler
                 throw new InvalidOperationException(
                     "A patient with this phone number already exists in this clinic.");
             }
+
+            // Defense in depth: the identity is about to span another clinic, so any claim token
+            // another clinic's staff already holds must stop working.
+            user.ClaimTokenHash = null;
+            user.ClaimTokenExpiresAt = null;
         }
         else
         {
@@ -203,9 +209,13 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
 {
     private static readonly TimeSpan ClaimWindow = TimeSpan.FromHours(72);
 
-    /// <summary>Message surfaced (as 409) when the identity is shared with another clinic.</summary>
+    /// <summary>
+    /// Single generic refusal (409) for every case where in-clinic activation/claim must not proceed
+    /// (identity already has app access, or is linked to another clinic). Deliberately identical for
+    /// all causes so staff cannot use it as a cross-tenant membership oracle.
+    /// </summary>
     public const string SharedIdentityMessage =
-        "This patient is registered at another clinic; they must activate their own account.";
+        "In-clinic activation isn't available for this patient. They can sign in or activate the account themselves.";
 
     private readonly IAppDbContext _db;
     private readonly IPrivilegedDbContext _privilegedDb;
@@ -235,7 +245,7 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
 
         if (user.HasAppAccess)
         {
-            throw new InvalidOperationException("This patient already has app access.");
+            throw new InvalidOperationException(SharedIdentityMessage);
         }
 
         // The offline identity is global (looked up by phone), so another clinic may share it.
@@ -277,11 +287,19 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
 public sealed class ClaimAccountHandler : IClaimAccountHandler
 {
     private readonly IAppDbContext _db;
+    private readonly IPrivilegedDbContext _privilegedDb;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly ILogger<ClaimAccountHandler> _logger;
 
-    public ClaimAccountHandler(IAppDbContext db, IPasswordHasher passwordHasher)
+    public ClaimAccountHandler(
+        IAppDbContext db,
+        IPrivilegedDbContext privilegedDb,
+        IPasswordHasher passwordHasher,
+        ILogger<ClaimAccountHandler> logger)
     {
+        _logger = logger;
         _db = db;
+        _privilegedDb = privilegedDb;
         _passwordHasher = passwordHasher;
     }
 
@@ -296,6 +314,23 @@ public sealed class ClaimAccountHandler : IClaimAccountHandler
         if (user.ClaimTokenExpiresAt is null || user.ClaimTokenExpiresAt.Value <= DateTime.UtcNow)
         {
             throw new InvalidOperationException("Invalid or expired claim code.");
+        }
+
+        // A claim token minted while the identity belonged to one clinic must not let that clinic's
+        // staff take over an identity that has since gained memberships elsewhere. Memberships are
+        // under RLS, so this cross-tenant check needs the BYPASSRLS context (boolean only).
+        var clinicCount = await _privilegedDb.ClinicMemberships
+            .Where(m => m.UserId == user.Id)
+            .Select(m => m.ClinicId)
+            .Distinct()
+            .CountAsync(cancellationToken);
+        if (clinicCount > 1)
+        {
+            user.ClaimTokenHash = null;
+            user.ClaimTokenExpiresAt = null;
+            await _db.SaveChangesAsync(cancellationToken);
+            _logger.LogWarning("Claim refused for user {UserId}: identity is linked to multiple clinics.", user.Id);
+            throw new InvalidOperationException(ActivatePatientAccessHandler.SharedIdentityMessage);
         }
 
         user.PasswordHash = _passwordHasher.Hash(command.Password);

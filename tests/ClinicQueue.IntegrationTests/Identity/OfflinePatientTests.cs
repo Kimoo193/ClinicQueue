@@ -214,10 +214,103 @@ public sealed class OfflinePatientTests(Infrastructure.PostgresFixture fixture)
 
         using var activate = await clientB.PostAsync($"/api/v1/patients/{membershipB}/activate-access", null);
         activate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var sharedBody = await activate.Content.ReadAsStringAsync();
+
+        // Already-has-app-access case must be indistinguishable from the shared-identity case.
+        var appUser = new User
+        {
+            EmailOrPhone = $"app-{Guid.NewGuid():N}@test.local",
+            PasswordHash = "x",
+            HasAppAccess = true,
+        };
+        db.Users.Add(appUser);
+        await db.SaveChangesAsync();
+        var appMembership = new ClinicMembership
+        {
+            ClinicId = clinicB,
+            UserId = appUser.Id,
+            Role = ClinicRole.Patient,
+            Status = MembershipStatus.Active,
+        };
+        db.ClinicMemberships.Add(appMembership);
+        await db.SaveChangesAsync();
+        using var appActivate = await clientB.PostAsync(
+            $"/api/v1/patients/{appMembership.Id}/activate-access", null);
+        appActivate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var appBody = await appActivate.Content.ReadAsStringAsync();
+        using (var a = JsonDocument.Parse(sharedBody))
+        using (var b = JsonDocument.Parse(appBody))
+        {
+            a.RootElement.GetProperty("detail").GetString()
+                .Should().Be(b.RootElement.GetProperty("detail").GetString())
+                .And.Be(ClinicQueue.Application.Identity.Patients.ActivatePatientAccessHandler.SharedIdentityMessage);
+            a.RootElement.GetProperty("status").GetInt32().Should().Be(b.RootElement.GetProperty("status").GetInt32());
+        }
 
         await using var verifyDb = OwnerContext();
         var user = await verifyDb.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
         user.ClaimTokenHash.Should().BeNull("no claim token may be minted for a cross-clinic shared identity");
+        user.ClaimTokenExpiresAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Claim_is_refused_when_identity_gained_another_clinic_after_activation()
+    {
+        await using var db = OwnerContext();
+        await db.Database.MigrateAsync();
+        var (clinicA, receptionistA) = await SeedClinicWithReceptionistAsync(db);
+        var (clinicB, receptionistB) = await SeedClinicWithReceptionistAsync(db);
+
+        await using var factory = new Infrastructure.AppRoleApiFactory(fixture);
+        var options = new Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactoryClientOptions { HandleCookies = false };
+        using var clientA = factory.CreateClient(options);
+        clientA.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(receptionistA, clinicA, Roles.Receptionist));
+        using var clientB = factory.CreateClient(options);
+        clientB.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", Token(receptionistB, clinicB, Roles.Receptionist));
+
+        var phone = $"012{Random.Shared.NextInt64(10000000, 99999999)}";
+        using var createA = await clientA.PostAsJsonAsync("/api/v1/patients", new { name = "Late Shared", phone });
+        createA.StatusCode.Should().Be(HttpStatusCode.Created);
+        var createdA = await createA.Content.ReadFromJsonAsync<JsonElement>();
+        var userId = createdA.GetProperty("userId").GetGuid();
+        var membershipA = createdA.GetProperty("membershipId").GetGuid();
+
+        using var activate = await clientA.PostAsync($"/api/v1/patients/{membershipA}/activate-access", null);
+        activate.StatusCode.Should().Be(HttpStatusCode.OK);
+        var claimToken = (await activate.Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("claimToken").GetString();
+
+        using var createB = await clientB.PostAsJsonAsync("/api/v1/patients", new { name = "Late Shared", phone });
+        createB.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        // Defense in depth: B's create must already have revoked A's pending token.
+        await using (var revokedDb = OwnerContext())
+        {
+            var afterB = await revokedDb.Users.SingleAsync(u => u.Id == userId);
+            afterB.ClaimTokenHash.Should().BeNull("linking a second clinic revokes pending claim tokens");
+
+            // Re-arm the token to exercise the claim-time guard independently of the revocation.
+            afterB.ClaimTokenHash = Convert.ToHexString(
+                System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(claimToken!)));
+            afterB.ClaimTokenExpiresAt = DateTime.UtcNow.AddHours(1);
+            await revokedDb.SaveChangesAsync();
+        }
+
+        using var anon = factory.CreateClient(options);
+        using var claim = await anon.PostAsJsonAsync(
+            "/api/v1/auth/claim", new { token = claimToken, password = "Test@1234" });
+        claim.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        var claimBody = await claim.Content.ReadAsStringAsync();
+        claimBody.Should().Contain(ClinicQueue.Application.Identity.Patients.ActivatePatientAccessHandler.SharedIdentityMessage);
+        claimBody.ToLowerInvariant().Should().NotContain("another clinic", "refusal must not reveal other-clinic linkage");
+
+        await using var verifyDb = OwnerContext();
+        var user = await verifyDb.Users.AsNoTracking().SingleAsync(u => u.Id == userId);
+        user.HasAppAccess.Should().BeFalse();
+        user.PasswordHash.Should().BeNull();
+        user.ClaimTokenHash.Should().BeNull();
         user.ClaimTokenExpiresAt.Should().BeNull();
     }
 }
