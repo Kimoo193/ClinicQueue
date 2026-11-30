@@ -88,11 +88,11 @@ public sealed class ClinicOnboardingTests(Infrastructure.PostgresFixture fixture
         using var client = await CreateClientAsync(factory);
         var owner = await CreateOwnerAsync(client);
 
-        // Owner provisions a receptionist: the account is created without the person ever seeing the Terms.
+        // Staff join with an invitation code and accept the Terms then. A later Terms version bump (modelled by
+        // clearing the recorded acceptance) must gate them again.
         var staffEmail = $"staff-{Guid.NewGuid():N}@test.local";
-        await InviteAsync(client, owner, "receptionists", staffEmail);
-        // Staff members set a known password out of band; model that by hashing one for the new user.
-        await SetPasswordAsync(staffEmail);
+        await InviteAndRedeemAsync(client, owner, "receptionists", staffEmail);
+        await ClearTermsAsync(staffEmail);
 
         var login = await LoginAsync(client, staffEmail);
         login.TermsAcceptanceRequired.Should().BeTrue();
@@ -202,7 +202,8 @@ public sealed class ClinicOnboardingTests(Infrastructure.PostgresFixture fixture
         var b = await CreateOwnerAsync(client);
         var doctorEmail = $"doc-{Guid.NewGuid():N}@test.local";
 
-        await InviteAsync(client, a, "doctors", doctorEmail);
+        var code = await InviteAsync(client, a, "doctors");
+        await RedeemNewAsync(client, code, doctorEmail);
 
         await using (var db = OwnerContext())
         {
@@ -219,14 +220,8 @@ public sealed class ClinicOnboardingTests(Infrastructure.PostgresFixture fixture
 
         using var crossList = await SendAuthed(client, HttpMethod.Get, b.Token, $"/api/v1/clinics/{a.ClinicId}/memberships/doctors", null);
         crossList.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        using var crossInvite = await PostAuthed(client, b.Token, $"/api/v1/clinics/{a.ClinicId}/memberships/doctors",
-            new { email = $"x-{Guid.NewGuid():N}@test.local", name = "X" });
+        using var crossInvite = await PostAuthed(client, b.Token, $"/api/v1/clinics/{a.ClinicId}/memberships/doctors", new { name = "X" });
         crossInvite.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-
-        // Duplicate invite is rejected, not silently duplicated.
-        using var dupe = await PostAuthed(client, a.Token, $"/api/v1/clinics/{a.ClinicId}/memberships/doctors",
-            new { email = doctorEmail, name = "Dr Dupe" });
-        dupe.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     // ---- helpers ----
@@ -269,18 +264,37 @@ public sealed class ClinicOnboardingTests(Infrastructure.PostgresFixture fixture
         return new LoginResult(token, body.GetProperty("termsAcceptanceRequired").GetBoolean());
     }
 
-    private static async Task InviteAsync(HttpClient client, Owner owner, string kind, string email)
+    /// <summary>Creates an invitation as the owner and returns the raw code.</summary>
+    private static async Task<string> InviteAsync(HttpClient client, Owner owner, string kind)
     {
         using var response = await PostAuthed(client, owner.Token,
-            $"/api/v1/clinics/{owner.ClinicId}/memberships/{kind}", new { email, name = "Staff Member" });
+            $"/api/v1/clinics/{owner.ClinicId}/memberships/{kind}", new { name = "Staff Member" });
+        response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString()!;
+    }
+
+    private static async Task RedeemNewAsync(HttpClient client, string code, string email)
+    {
+        using var response = await client.PostAsJsonAsync("/api/v1/auth/staff-invitations/redeem-new", new
+        {
+            code,
+            emailOrPhone = email,
+            password = Password,
+            acceptTerms = true,
+            termsVersion = LegalDocuments.CurrentVersion,
+        });
         response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
     }
 
-    private async Task SetPasswordAsync(string email)
+    private async Task InviteAndRedeemAsync(HttpClient client, Owner owner, string kind, string email) =>
+        await RedeemNewAsync(client, await InviteAsync(client, owner, kind), email);
+
+    private async Task ClearTermsAsync(string email)
     {
         await using var db = OwnerContext();
         var user = await db.Users.SingleAsync(u => u.EmailOrPhone == email);
-        user.PasswordHash = new PasswordHasher().Hash(Password);
+        user.TermsAcceptedAt = null;
+        user.TermsVersion = null;
         await db.SaveChangesAsync();
     }
 

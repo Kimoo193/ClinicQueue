@@ -12,6 +12,10 @@ public static class ClinicClock
         return DateOnly.FromDateTime(local);
     }
 
+    /// <summary>Clinic-local wall-clock date and time for a UTC instant.</summary>
+    public static DateTime LocalNow(string timezoneId, DateTime utcNow) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utcNow, DateTimeKind.Utc), ResolveZone(timezoneId));
+
     private static TimeZoneInfo ResolveZone(string timezoneId)
     {
         try

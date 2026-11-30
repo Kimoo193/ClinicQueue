@@ -72,57 +72,63 @@ async function readProblemCode(response: Response): Promise<string | undefined> 
   }
 }
 
-export type PhoneVerificationFailure = "unavailable" | "invalid" | "rejected";
+export type StaffInvitationPreview = { clinicName: string; role: string };
 
-export class PhoneVerificationError extends Error {
-  readonly failure: PhoneVerificationFailure;
+export type StaffInvitationFailure = "invalid" | "identifier_exists" | "already_member" | "other";
 
-  constructor(failure: PhoneVerificationFailure) {
+export class StaffInvitationError extends Error {
+  readonly failure: StaffInvitationFailure;
+
+  constructor(failure: StaffInvitationFailure) {
     super(failure);
-    this.name = "PhoneVerificationError";
+    this.name = "StaffInvitationError";
     this.failure = failure;
   }
 }
 
-function toPhoneVerificationError(status: number): PhoneVerificationError {
-  if (status === 503) {
-    return new PhoneVerificationError("unavailable");
-  }
-  return new PhoneVerificationError(status === 400 ? "invalid" : "rejected");
+/** Clinic name and role for a valid code; null for any invalid, expired, revoked or redeemed code. */
+export async function previewStaffInvitation(code: string): Promise<StaffInvitationPreview | null> {
+  const response = await apiFetch(
+    `/api/v1/staff-invitations/preview?code=${encodeURIComponent(code)}`,
+    { skipUnauthorizedHandler: true },
+  );
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(await parseError(response));
+  return (await response.json()) as StaffInvitationPreview;
 }
 
-/** Resolves on 202 — the API answers identically whether or not the phone is eligible. */
-export async function requestPhoneVerification(phone: string): Promise<void> {
-  const response = await apiFetch("/api/v1/auth/phone-verification/request", {
-    method: "POST",
-    skipUnauthorizedHandler: true,
-    body: JSON.stringify({ phone }),
-  });
-  if (!response.ok) {
-    throw toPhoneVerificationError(response.status);
-  }
+function staffInvitationFailure(status: number, conflict: StaffInvitationFailure): StaffInvitationError {
+  if (status === 400) return new StaffInvitationError("invalid");
+  if (status === 409) return new StaffInvitationError(conflict);
+  return new StaffInvitationError("other");
 }
 
-export async function completePhoneVerification(
-  phone: string,
+/** Create a new staff account with an invitation code (anonymous). */
+export async function redeemNewStaffInvitation(
   code: string,
+  emailOrPhone: string,
   password: string,
   acceptTerms: boolean,
-): Promise<void> {
-  const response = await apiFetch("/api/v1/auth/phone-verification/complete", {
+): Promise<{ userId: string; clinicId: string; role: string }> {
+  const response = await apiFetch("/api/v1/auth/staff-invitations/redeem-new", {
     method: "POST",
     skipUnauthorizedHandler: true,
-    body: JSON.stringify({
-      phone,
-      code,
-      password,
-      acceptTerms,
-      termsVersion: TERMS_VERSION,
-    }),
+    body: JSON.stringify({ code, emailOrPhone, password, acceptTerms, termsVersion: TERMS_VERSION }),
   });
-  if (!response.ok) {
-    throw toPhoneVerificationError(response.status);
-  }
+  if (!response.ok) throw staffInvitationFailure(response.status, "identifier_exists");
+  return (await response.json()) as { userId: string; clinicId: string; role: string };
+}
+
+/** Attach the invitation's staff membership to the signed-in user. */
+export async function redeemStaffInvitation(
+  code: string,
+): Promise<{ clinicId: string; role: string }> {
+  const response = await apiFetch("/api/v1/staff-invitations/redeem", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  if (!response.ok) throw staffInvitationFailure(response.status, "already_member");
+  return (await response.json()) as { clinicId: string; role: string };
 }
 
 export async function acceptTermsRequest(): Promise<void> {

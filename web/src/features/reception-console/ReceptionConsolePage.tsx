@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
 import { todayInClinicTimezone } from "@/lib/datetime";
+import { isOutsideWorkingHours } from "@/lib/workingHours";
 import { cn } from "@/lib/utils";
 
 import {
@@ -127,6 +128,10 @@ export function ReceptionConsolePage({
   const priorityMode: PriorityMode =
     policyQuery.data?.priorityMode ?? "RequestWithApproval";
   const urgentEnabled = priorityMode !== "NormalOnly";
+  const outsideWorkingHours = isOutsideWorkingHours(
+    policyQuery.data?.workingHours,
+    policyQuery.data?.timezone ?? clinicTimezone,
+  );
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ["reception-today"] });
@@ -378,6 +383,12 @@ export function ReceptionConsolePage({
         <h1 className="cq-page-title">{t("reception.title")}</h1>
         <p className="cq-page-subtitle">{t("reception.subtitle")}</p>
       </header>
+
+      {outsideWorkingHours ? (
+        <p className="cq-callout-info" role="note">
+          {t("reception.outsideHoursNotice")}
+        </p>
+      ) : null}
 
       {isPaused ? (
         <div className="cq-paused-banner" role="status" aria-live="assertive">

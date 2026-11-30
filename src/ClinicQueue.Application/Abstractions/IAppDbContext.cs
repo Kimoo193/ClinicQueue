@@ -17,6 +17,7 @@ public interface IAppDbContext
     DbSet<User> Users { get; }
     DbSet<Clinic> Clinics { get; }
     DbSet<ClinicMembership> ClinicMemberships { get; }
+    DbSet<StaffInvitation> StaffInvitations { get; }
     DbSet<Subscription> Subscriptions { get; }
     DbSet<Dependent> Dependents { get; }
     DbSet<QueueSession> QueueSessions { get; }
@@ -29,7 +30,6 @@ public interface IAppDbContext
     DbSet<ClinicExportJob> ClinicExportJobs { get; }
     DbSet<Rating> Ratings { get; }
     DbSet<AuditLog> AuditLogs { get; }
-    DbSet<PhoneVerification> PhoneVerifications { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

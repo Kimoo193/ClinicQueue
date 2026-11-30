@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
         services.AddScoped<INotificationChannel, SignalRNotificationChannel>();
         services.AddScoped<INotificationChannel, WebPushNotificationChannel>();
@@ -110,14 +111,16 @@ public static class DependencyInjection
         services.AddScoped<ISearchPatientsHandler, SearchPatientsHandler>();
         services.AddScoped<IActivatePatientAccessHandler, ActivatePatientAccessHandler>();
         services.AddScoped<IClaimAccountHandler, ClaimAccountHandler>();
-        services.AddScoped<IRequestPhoneVerificationHandler, RequestPhoneVerificationHandler>();
-        services.AddScoped<ICompletePhoneVerificationHandler, CompletePhoneVerificationHandler>();
-        services.AddSingleton<IPhoneVerificationSettings, PhoneVerificationSettings>();
-        AddSmsSender(services, configuration);
         services.AddScoped<IClinicReportsHandler, ClinicReportsHandler>();
         services.AddScoped<ISubmitRatingHandler, SubmitRatingHandler>();
         services.AddScoped<IGetClinicRatingHandler, GetClinicRatingHandler>();
-        services.AddScoped<IInviteReceptionistHandler, InviteReceptionistHandler>();
+        services.AddScoped<ICreateStaffInvitationHandler, CreateStaffInvitationHandler>();
+        services.AddScoped<IListStaffInvitationsHandler, ListStaffInvitationsHandler>();
+        services.AddScoped<IRevokeStaffInvitationHandler, RevokeStaffInvitationHandler>();
+        services.AddScoped<IReissueStaffInvitationHandler, ReissueStaffInvitationHandler>();
+        services.AddScoped<IRedeemNewStaffInvitationHandler, RedeemNewStaffInvitationHandler>();
+        services.AddScoped<IRedeemStaffInvitationHandler, RedeemStaffInvitationHandler>();
+        services.AddScoped<IPreviewStaffInvitationHandler, PreviewStaffInvitationHandler>();
         services.AddScoped<IListReceptionistsHandler, ListReceptionistsHandler>();
         services.AddScoped<IRevokeReceptionistHandler, RevokeReceptionistHandler>();
         services.AddScoped<ICountAheadService, CountAheadService>();
@@ -258,22 +261,6 @@ public static class DependencyInjection
         }
 
         return services;
-    }
-
-    private static void AddSmsSender(IServiceCollection services, IConfiguration configuration)
-    {
-        var provider = configuration[$"{SmsOptions.SectionName}:Provider"];
-        if (string.IsNullOrWhiteSpace(provider))
-        {
-            services.AddScoped<ISmsSender, LoggingSmsSender>();
-            return;
-        }
-
-        // TODO(product owner): wire the chosen provider (Twilio or a local Egyptian provider) here,
-        // e.g. case "twilio": services.AddHttpClient<ISmsSender, TwilioSmsSender>(); — see
-        // docs/configuration.md "SMS / phone verification". Fail fast rather than pretend to send.
-        throw new InvalidOperationException(
-            $"Sms:Provider '{provider}' is not supported yet. Leave it empty or implement the provider (see docs/configuration.md).");
     }
 
     /// <summary>

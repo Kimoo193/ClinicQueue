@@ -1,4 +1,9 @@
 import { asString } from "../../lib/coerce";
+import {
+  parseClinicWorkingHours,
+  type ClinicWorkingHours,
+} from "../../lib/workingHours";
+
 export type PriorityMode =
   | "NormalOnly"
   | "RequestWithApproval"
@@ -172,9 +177,15 @@ export async function rejectUrgency(
   }
 }
 
+export type BookingPolicy = {
+  priorityMode: PriorityMode;
+  timezone: string;
+  workingHours: ClinicWorkingHours | null;
+};
+
 export async function getBookingPolicy(
   clinicId: string,
-): Promise<{ priorityMode: PriorityMode }> {
+): Promise<BookingPolicy> {
   const response = await fetch(`/api/v1/clinics/${clinicId}/booking-policy`, {
     credentials: "include",
   });
@@ -187,6 +198,8 @@ export async function getBookingPolicy(
       body.priorityMode ?? body.PriorityMode,
       "RequestWithApproval",
     ) as PriorityMode,
+    timezone: asString(body.timezone, "Africa/Cairo"),
+    workingHours: parseClinicWorkingHours(body.workingHours),
   };
 }
 

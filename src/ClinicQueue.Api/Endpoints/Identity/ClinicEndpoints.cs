@@ -2,6 +2,7 @@ using System.Security.Claims;
 using ClinicQueue.Application.Abstractions;
 using ClinicQueue.Application.Identity.Auth;
 using ClinicQueue.Application.Identity.Clinics;
+using ClinicQueue.Application.Platform;
 using ClinicQueue.Domain.Common;
 using ClinicQueue.Domain.Identity;
 using ClinicQueue.Infrastructure.Auditing;
@@ -314,7 +315,13 @@ public static class ClinicEndpoints
             return Results.NotFound();
         }
 
-        return Results.Ok(new { clinicId, priorityMode = clinic.PriorityMode.ToString() });
+        return Results.Ok(new
+        {
+            clinicId,
+            priorityMode = clinic.PriorityMode.ToString(),
+            timezone = clinic.Timezone,
+            workingHours = ClinicWorkingHours.Parse(clinic.WorkingHoursJson).ToDayMap()
+        });
     }
 
     private static async Task<IResult> UpdateSettingsAsync(

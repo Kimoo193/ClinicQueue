@@ -94,13 +94,7 @@ export function RegisterPage() {
 
         {offlineRecordExists ? (
           <p className="cq-alert" role="alert">
-            {t("auth.offlineRecordExists")}{" "}
-            <Link
-              to={`/activate?phone=${encodeURIComponent(emailOrPhone.trim())}`}
-              className="text-primary underline-offset-2 hover:underline"
-            >
-              {t("auth.offlineRecordVerifyLink")}
-            </Link>
+            {t("auth.offlineRecordExists")}
           </p>
         ) : null}
 

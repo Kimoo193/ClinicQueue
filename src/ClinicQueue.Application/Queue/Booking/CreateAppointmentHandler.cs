@@ -8,6 +8,7 @@ using ClinicQueue.Domain.Identity;
 using ClinicQueue.Domain.Notifications;
 using ClinicQueue.Domain.Queue;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace ClinicQueue.Application.Queue.Booking;
 
@@ -18,7 +19,8 @@ public sealed record CreateAppointmentCommand(
     AppointmentMethod Method,
     bool PossibleUrgentFlag,
     Guid? DependentId,
-    string? DepositProofUrl = null);
+    string? DepositProofUrl = null,
+    bool EnforceWorkingHours = true);
 
 public sealed record CreateAppointmentResult(
     Guid AppointmentId,
@@ -49,17 +51,23 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
     private readonly IQueueSessionService _sessions;
     private readonly IQueueNotificationRules _notificationRules;
     private readonly IClinicAccessGate _accessGate;
+    private readonly TimeProvider _time;
+    private readonly ILogger<CreateAppointmentHandler>? _logger;
 
     public CreateAppointmentHandler(
         IAppDbContext db,
         IQueueSessionService sessions,
         IQueueNotificationRules notificationRules,
-        IClinicAccessGate accessGate)
+        IClinicAccessGate accessGate,
+        TimeProvider? timeProvider = null,
+        ILogger<CreateAppointmentHandler>? logger = null)
     {
         _db = db;
         _sessions = sessions;
         _notificationRules = notificationRules;
         _accessGate = accessGate;
+        _time = timeProvider ?? TimeProvider.System;
+        _logger = logger;
     }
 
     public async Task<CreateAppointmentResult> HandleAsync(
@@ -72,7 +80,14 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
             .FirstOrDefaultAsync(c => c.Id == command.ClinicId, cancellationToken)
             ?? throw new InvalidOperationException("Clinic not found.");
 
-        EnsureBookingDayIsClinicToday(clinic.Timezone, command.Day);
+        var utcNow = _time.GetUtcNow().UtcDateTime;
+        EnsureBookingDayIsClinicToday(clinic.Timezone, command.Day, utcNow);
+
+        // Before the membership/session work so a rejected booking never opens a QueueSession.
+        if (command.EnforceWorkingHours)
+        {
+            EnsureClinicIsOpen(clinic, command.Day, utcNow);
+        }
 
         var membershipId = await ResolvePatientMembershipIdAsync(command, cancellationToken);
         var patientOfRecordKey = command.DependentId ?? membershipId
@@ -100,9 +115,23 @@ public sealed class CreateAppointmentHandler : ICreateAppointmentHandler
             cancellationToken);
     }
 
-    private static void EnsureBookingDayIsClinicToday(string timezone, DateOnly day)
+    private void EnsureClinicIsOpen(Clinic clinic, DateOnly day, DateTime utcNow)
     {
-        var today = ClinicClock.Today(timezone);
+        var hours = ClinicWorkingHours.Parse(clinic.WorkingHoursJson, _logger);
+        if (!hours.IsOpenOn(day))
+        {
+            throw new ClinicClosedException(ClinicClosedException.ClosedDayCode);
+        }
+
+        if (hours.IsPastClosing(ClinicClock.LocalNow(clinic.Timezone, utcNow)))
+        {
+            throw new ClinicClosedException(ClinicClosedException.ClosedNowCode);
+        }
+    }
+
+    private static void EnsureBookingDayIsClinicToday(string timezone, DateOnly day, DateTime utcNow)
+    {
+        var today = ClinicClock.Today(timezone, utcNow);
         if (day != today)
         {
             throw new InvalidOperationException(
@@ -297,5 +326,22 @@ public sealed class DuplicateActiveBookingException : Exception
     {
         PatientOfRecordKey = patientOfRecordKey;
         Day = day;
+    }
+}
+
+/// <summary>Patient booking rejected by the clinic's working hours; <see cref="Code"/> is machine-readable.</summary>
+public sealed class ClinicClosedException : InvalidOperationException
+{
+    public const string ClosedDayCode = "clinic_closed";
+    public const string ClosedNowCode = "clinic_closed_now";
+
+    public string Code { get; }
+
+    public ClinicClosedException(string code)
+        : base(code == ClosedNowCode
+            ? "The clinic has finished working hours for today; bookings are not accepted now."
+            : "The clinic does not work on this day; bookings are not accepted.")
+    {
+        Code = code;
     }
 }

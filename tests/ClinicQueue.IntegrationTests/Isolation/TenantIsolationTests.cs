@@ -63,7 +63,9 @@ public sealed class TenantIsolationTests(Infrastructure.PostgresFixture fixture)
         Guid ExportAId,
         Guid ExportBId,
         Guid RatingAId,
-        Guid RatingBId);
+        Guid RatingBId,
+        Guid InvitationAId,
+        Guid InvitationBId);
 
     private async Task<SeededTenants> SeedTwoClinicsAsync(AppDbContext setup)
     {
@@ -316,6 +318,23 @@ public sealed class TenantIsolationTests(Infrastructure.PostgresFixture fixture)
             Comment = "b"
         };
         setup.Ratings.AddRange(ratingA, ratingB);
+        var invitationA = new StaffInvitation
+        {
+            ClinicId = clinicA,
+            Role = ClinicRole.Receptionist,
+            CodeHash = Guid.NewGuid().ToString("N"),
+            ExpiresAt = DateTime.UtcNow.AddHours(72),
+            CreatedByUserId = userA.Id
+        };
+        var invitationB = new StaffInvitation
+        {
+            ClinicId = clinicB,
+            Role = ClinicRole.Doctor,
+            CodeHash = Guid.NewGuid().ToString("N"),
+            ExpiresAt = DateTime.UtcNow.AddHours(72),
+            CreatedByUserId = userB.Id
+        };
+        setup.StaffInvitations.AddRange(invitationA, invitationB);
         await setup.SaveChangesAsync();
 
         return new SeededTenants(
@@ -348,7 +367,9 @@ public sealed class TenantIsolationTests(Infrastructure.PostgresFixture fixture)
             exportA.Id,
             exportB.Id,
             ratingA.Id,
-            ratingB.Id);
+            ratingB.Id,
+            invitationA.Id,
+            invitationB.Id);
     }
 
     private static async Task AssertTenantScopedAsync<T>(
@@ -407,6 +428,8 @@ public sealed class TenantIsolationTests(Infrastructure.PostgresFixture fixture)
             tenantContext, seed.ClinicA, seed.ClinicB, seed.ExportAId, seed.ExportBId);
         await AssertTenantScopedAsync<Rating>(
             tenantContext, seed.ClinicA, seed.ClinicB, seed.RatingAId, seed.RatingBId);
+        await AssertTenantScopedAsync<StaffInvitation>(
+            tenantContext, seed.ClinicA, seed.ClinicB, seed.InvitationAId, seed.InvitationBId);
     }
 
     [Fact]
@@ -449,6 +472,7 @@ public sealed class TenantIsolationTests(Infrastructure.PostgresFixture fixture)
             nameof(PushSubscription),
             nameof(QueueSession),
             nameof(Rating),
+            nameof(StaffInvitation),
             nameof(Subscription),
             nameof(Visit)
         ];

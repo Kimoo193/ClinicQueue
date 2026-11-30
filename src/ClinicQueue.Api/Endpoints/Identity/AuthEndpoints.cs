@@ -57,17 +57,11 @@ public static class AuthEndpoints
             .WithName("ClaimAccount")
             .WithSummary("Complete an in-clinic claim: set password and enable app access");
 
-        auth.MapPost("/phone-verification/request", RequestPhoneVerificationAsync)
+        auth.MapPost("/staff-invitations/redeem-new", RedeemNewStaffInvitationAsync)
             .AllowAnonymous()
             .RequireRateLimiting(Middleware.RateLimitingPolicies.Login)
-            .WithName("RequestPhoneVerification")
-            .WithSummary("Send an SMS code to a reception-created phone (always 202, no enumeration)");
-
-        auth.MapPost("/phone-verification/complete", CompletePhoneVerificationAsync)
-            .AllowAnonymous()
-            .RequireRateLimiting(Middleware.RateLimitingPolicies.Login)
-            .WithName("CompletePhoneVerification")
-            .WithSummary("Self-activate an offline account with the SMS code: set password, accept terms");
+            .WithName("RedeemNewStaffInvitation")
+            .WithSummary("Create a staff account with an invitation code: sets password, accepts terms, joins the clinic");
 
         auth.MapPost("/accept-terms", AcceptTermsAsync)
             .RequireAuthorization()
@@ -129,16 +123,10 @@ public static class AuthEndpoints
     /// <summary>Machine-readable ProblemDetails <c>code</c> on a register 409 when the phone has a reception-created record.</summary>
     public const string OfflineRecordExistsCode = "offline_record_exists";
 
-    private static IResult SmsUnavailable() =>
-        Results.Problem(
-            title: "SMS verification is not available",
-            detail: "SMS verification is not available",
-            statusCode: StatusCodes.Status503ServiceUnavailable);
-
-    private static async Task<IResult> RequestPhoneVerificationAsync(
-        RequestPhoneVerificationRequest request,
-        IValidator<RequestPhoneVerificationRequest> validator,
-        Application.Identity.Patients.IRequestPhoneVerificationHandler handler,
+    private static async Task<IResult> RedeemNewStaffInvitationAsync(
+        RedeemNewStaffInvitationRequest request,
+        IValidator<RedeemNewStaffInvitationRequest> validator,
+        IRedeemNewStaffInvitationHandler handler,
         CancellationToken cancellationToken)
     {
         var validation = await validator.ValidateAsync(request, cancellationToken);
@@ -149,49 +137,22 @@ public static class AuthEndpoints
 
         try
         {
-            await handler.HandleAsync(
-                new Application.Identity.Patients.RequestPhoneVerificationCommand(request.Phone),
+            var redeemed = await handler.HandleAsync(
+                new RedeemNewStaffInvitationCommand(request.Code, request.EmailOrPhone, request.Password, request.TermsVersion!),
                 cancellationToken);
+            return Results.Created("/api/v1/auth/me", new { userId = redeemed.UserId, clinicId = redeemed.ClinicId, role = redeemed.Role });
         }
-        catch (Application.Identity.Patients.PhoneVerificationUnavailableException)
+        catch (InvalidStaffInvitationException ex)
         {
-            return SmsUnavailable();
+            return Results.Problem(title: ex.Message, detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
-
-        // Identical for known, unknown and throttled phones.
-        return Results.Accepted(value: new { status = "code_sent_if_eligible" });
-    }
-
-    private static async Task<IResult> CompletePhoneVerificationAsync(
-        CompletePhoneVerificationRequest request,
-        IValidator<CompletePhoneVerificationRequest> validator,
-        Application.Identity.Patients.ICompletePhoneVerificationHandler handler,
-        CancellationToken cancellationToken)
-    {
-        var validation = await validator.ValidateAsync(request, cancellationToken);
-        if (!validation.IsValid)
-        {
-            return Results.ValidationProblem(validation.ToDictionary());
-        }
-
-        try
-        {
-            var userId = await handler.HandleAsync(
-                new Application.Identity.Patients.CompletePhoneVerificationCommand(
-                    request.Phone, request.Code, request.Password, request.TermsVersion!),
-                cancellationToken);
-            return Results.Ok(new { userId });
-        }
-        catch (Application.Identity.Patients.PhoneVerificationUnavailableException)
-        {
-            return SmsUnavailable();
-        }
-        catch (Application.Identity.Patients.InvalidPhoneVerificationException ex)
+        catch (StaffIdentifierTakenException ex)
         {
             return Results.Problem(
-                title: ex.Message,
+                title: "Already registered",
                 detail: ex.Message,
-                statusCode: StatusCodes.Status400BadRequest);
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?> { ["code"] = "identifier_exists" });
         }
     }
 
@@ -264,8 +225,8 @@ public static class AuthEndpoints
             if (!existing.HasAppAccess)
             {
                 return Results.Problem(
-                    title: "Account exists — verify your phone",
-                    detail: "This phone already has a record created by a clinic. Verify your phone number by SMS to activate your account.",
+                    title: "Account exists — ask reception to activate it",
+                    detail: "This phone already has a record created by a clinic. Ask reception at the clinic to activate your account.",
                     statusCode: StatusCodes.Status409Conflict,
                     extensions: new Dictionary<string, object?> { ["code"] = OfflineRecordExistsCode });
             }

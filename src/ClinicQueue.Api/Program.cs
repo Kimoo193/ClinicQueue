@@ -86,7 +86,7 @@ builder.Services.AddValidatorsFromAssemblyContaining<ClinicSearchRequestValidato
 builder.Services.AddValidatorsFromAssemblyContaining<RegisterDependentRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<UpdateSubscriptionRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<SubmitRatingRequestValidator>();
-builder.Services.AddValidatorsFromAssemblyContaining<InviteReceptionistRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateStaffInvitationRequestValidator>();
 // Endpoint-local validators (e.g. claim account, offline patient) live in the Api assembly.
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 

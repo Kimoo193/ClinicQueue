@@ -215,7 +215,7 @@ public sealed class ActivatePatientAccessHandler : IActivatePatientAccessHandler
     /// all causes so staff cannot use it as a cross-tenant membership oracle.
     /// </summary>
     public const string SharedIdentityMessage =
-        "In-clinic activation isn't available for this patient. They can sign in or activate the account themselves.";
+        "In-clinic activation isn't available for this patient. If they already use the app, they can sign in.";
 
     private readonly IAppDbContext _db;
     private readonly IPrivilegedDbContext _privilegedDb;

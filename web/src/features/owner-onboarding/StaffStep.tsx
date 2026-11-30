@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type SyntheticEvent } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
-import { inviteStaff, listStaff, revokeStaff, type StaffKind } from "./api";
+import { StaffInvitationsPanel } from "@/features/staff-invitations/StaffInvitationsPanel";
+
+import { listStaff, revokeStaff, type StaffKind } from "./api";
 import type { StepProps } from "./stepTypes";
 
 /** Step 3: invite receptionist(s) and the doctor through the existing membership endpoints. */
@@ -35,34 +37,16 @@ export function StaffStep({ clinicId, onSaved, onBack, onSkip }: StepProps) {
 function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const queryKey = ["onboarding-staff", clinicId, kind];
 
   const list = useQuery({ queryKey, queryFn: () => listStaff(clinicId, kind) });
-
-  const invite = useMutation({
-    mutationFn: () => inviteStaff(clinicId, kind, { email: email.trim(), name: name.trim() }),
-    onSuccess: async () => {
-      setError(null);
-      setEmail("");
-      setName("");
-      await queryClient.invalidateQueries({ queryKey });
-    },
-    onError: (e: Error) => { setError(e.message); },
-  });
 
   const revoke = useMutation({
     mutationFn: (membershipId: string) => revokeStaff(clinicId, kind, membershipId),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey }); },
     onError: (e: Error) => { setError(e.message); },
   });
-
-  const onSubmit = (event: SyntheticEvent) => {
-    event.preventDefault();
-    invite.mutate();
-  };
 
   const prefix = `onboarding.staff.${kind}`;
   return (
@@ -96,38 +80,12 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
       ) : (
         <p className="text-sm text-muted-foreground">{t("onboarding.staff.none")}</p>
       )}
-      <form onSubmit={onSubmit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <label className="cq-label flex-1">
-          <span>{t("ownerReports.inviteName")}</span>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => { setName(e.target.value); }}
-            className="cq-field"
-          />
-        </label>
-        <label className="cq-label flex-1">
-          <span>{t("ownerReports.inviteEmail")}</span>
-          <input
-            type="email"
-            dir="ltr"
-            required
-            value={email}
-            onChange={(e) => { setEmail(e.target.value); }}
-            className="cq-field"
-          />
-        </label>
-        <Button type="submit" variant="outline" disabled={invite.isPending}>
-          {t(`${prefix}.invite`)}
-        </Button>
-      </form>
       {error ? (
         <p className="cq-alert" role="alert">
           {error}
         </p>
       ) : null}
+      <StaffInvitationsPanel clinicId={clinicId} kind={kind} />
     </section>
   );
 }
-

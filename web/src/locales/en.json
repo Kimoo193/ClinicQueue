@@ -89,8 +89,7 @@
     "acceptTermsAnd": "and",
     "acceptTermsNewTab": "(opens in a new tab)",
     "acceptTermsRequired": "You must accept the Terms of Service and Privacy Policy to create an account.",
-    "offlineRecordExists": "This phone number already has a record created by a clinic.",
-    "offlineRecordVerifyLink": "Verify your phone to activate your account"
+    "offlineRecordExists": "This phone number already has a record created by a clinic. Ask reception at the clinic to activate your account."
   },
   "patientQueue": {
     "title": "Your place in line",
@@ -149,6 +148,7 @@
     "previewTitle": "Queue states preview (dev)"
   },
   "reception": {
+    "outsideHoursNotice": "You are outside the clinic's working hours. You can still book and check in patients; bookings made now are noted in the audit log.",
     "title": "Reception queue console",
     "subtitle": "Confirm arrivals, call next, book on behalf, and insert urgent cases.",
     "queue": "Today's queue",
@@ -268,6 +268,12 @@
     "admin": "Admin"
   },
   "patientBookings": {
+    "hoursTitle": "Working hours",
+    "hoursClosed": "Closed",
+    "errors": {
+      "clinic_closed": "The clinic is closed today, so booking is not available for this day. See the working hours above.",
+      "clinic_closed_now": "Today's working hours are over, so booking is not available right now. You can book on the next working day."
+    },
     "title": "Manage your bookings",
     "subtitle": "Book a visit, track temporary numbers, and manage dependents — your real queue number comes at arrival.",
     "searchTitle": "Find a clinic",
@@ -832,25 +838,6 @@
       ]
     }
   },
-  "activate": {
-    "title": "Activate your account",
-    "subtitle": "A clinic already created a record for you. Verify your phone number to set a password and use the app.",
-    "phoneLabel": "Phone number",
-    "sendCode": "Send code",
-    "sending": "Sending…",
-    "codeSentNotice": "If this number has a clinic-created record, we sent a 6-digit code by SMS. It is valid for 10 minutes.",
-    "codeLabel": "Verification code",
-    "passwordLabel": "New password",
-    "submit": "Activate account",
-    "submitting": "Activating…",
-    "resend": "Send a new code",
-    "changePhone": "Use a different number",
-    "invalidCode": "Invalid or expired code.",
-    "unavailable": "SMS verification is not available right now. Please ask reception to help you activate your account.",
-    "requestFailed": "Could not send the code. Try again in a moment.",
-    "completeFailed": "Could not activate the account. Check the details and try again.",
-    "hasAccount": "Already activated?"
-  },
   "terms": {
     "gateTitle": "Accept the updated terms",
     "gateSubtitle": "To keep using ClinicQueue, please review and accept our current Terms of Service and Privacy Policy.",
@@ -926,6 +913,53 @@
       "wed": "Wednesday",
       "thu": "Thursday",
       "fri": "Friday"
+    }
+  },
+  "staffInvite": {
+    "nameLabel": "Name (optional, only to help you remember who it is for)",
+    "create": {
+      "receptionists": "Create receptionist invitation",
+      "doctors": "Create doctor invitation"
+    },
+    "cardTitle": "Invitation code",
+    "cardTitleNamed": "Invitation code for {{name}}",
+    "cardNote": "Shown only once. Give it to the right person yourself (WhatsApp or in person): whoever holds the code can join your clinic with this role. It expires in 72 hours.",
+    "linkLabel": "Invitation link",
+    "codeLabel": "Invitation code",
+    "copyLink": "Copy link",
+    "copyCode": "Copy code",
+    "copied": "Copied.",
+    "copyFailed": "Could not copy. Select the text and copy it manually.",
+    "whatsapp": "Share via WhatsApp",
+    "dismiss": "Done",
+    "shareMessage": "You have been invited to join a clinic on ClinicQueue. Open this link (valid for 72 hours): {{url}}",
+    "pendingTitle": "Pending invitations",
+    "pending": "Pending",
+    "expired": "Expired",
+    "reissue": "Re-issue code",
+    "revoke": "Revoke",
+    "loadError": "Could not load pending invitations.",
+    "role": {
+      "Receptionist": "Receptionist",
+      "Doctor": "Doctor"
+    },
+    "join": {
+      "title": "Join a clinic's staff",
+      "loading": "Checking your invitation…",
+      "invalid": "Invalid or expired invitation code. Ask the clinic owner for a new one.",
+      "summary": "You are invited to join {{clinic}} as {{role}}.",
+      "joinButton": "Join {{clinic}} as {{role}}",
+      "joining": "Joining…",
+      "emailOrPhone": "Email or phone for your staff login",
+      "password": "Password",
+      "confirm": "Confirm password",
+      "mismatch": "Passwords do not match.",
+      "submit": "Create account and join",
+      "submitting": "Creating account…",
+      "haveAccount": "Already have an account? Sign in, then you will come back here.",
+      "identifierExists": "This email or phone is already registered. Sign in and open this link again, or use a different email or phone for your staff login.",
+      "alreadyMember": "You already have this role in this clinic.",
+      "failed": "Could not complete the invitation."
     }
   }
 }
