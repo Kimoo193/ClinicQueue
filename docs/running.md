@@ -62,6 +62,8 @@ With API on `:8080` and Vite on `:5173` (or let the harness start them):
 cd web && npm run test:e2e
 ```
 
+The API must run with `Hangfire__Enabled=true` (set by `scripts/run-backend.sh`): the outbox dispatch job is what delivers pause/resume and your-turn notifications to patients over SignalR, so without it S4 can never pass. If you start the API by hand (`dotnet run`), export it yourself.
+
 Scenarios cover patient queue states, reception, urgent interleave, pause/resume, day close, role isolation, multi-clinic switcher, QR onboarding, and Arabic RTL. Failures are product findings — do not weaken assertions to go green.
 
 ## Load tests (k6)

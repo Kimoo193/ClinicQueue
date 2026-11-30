@@ -34,9 +34,12 @@ if ! "${COMPOSE[@]}" exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" postgres \
 fi
 
 export ConnectionStrings__Default="Host=localhost;Port=${PG_HOST_PORT};Database=clinicqueue;Username=clinicqueue;Password=${POSTGRES_PASSWORD}"
-export ConnectionStrings__Redis="localhost:6379"
+export ConnectionStrings__Redis="localhost:${REDIS_HOST_PORT:-6379}"
 export ASPNETCORE_ENVIRONMENT=Development
 export ASPNETCORE_URLS=http://localhost:8080
+# The outbox dispatcher (pause/resume, your-turn, urgent notifications -> SignalR) runs as a Hangfire
+# recurring job; appsettings.Development.json disables Hangfire, so enable it here like docker compose does.
+export Hangfire__Enabled="${Hangfire__Enabled:-true}"
 
 cd "$ROOT/src/ClinicQueue.Api"
 echo "API listening on http://localhost:8080 (Postgres on localhost:${PG_HOST_PORT})"

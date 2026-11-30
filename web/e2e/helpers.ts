@@ -32,6 +32,15 @@ export async function switchToArabic(page: Page): Promise<void> {
 async function fillLoginForm(page: Page, email: string): Promise<void> {
   const user = page.locator('input[autocomplete="username"]');
   const pass = page.locator('input[autocomplete="current-password"]');
+  // A dev-server module fetch can be aborted by the host (net::ERR_NETWORK_CHANGED), leaving a
+  // blank document. That is environmental, not a product signal: reload once and re-check.
+  const shown = await user
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) {
+    await page.reload();
+  }
   await expect(user).toBeVisible({ timeout: 20_000 });
 
   for (let attempt = 1; attempt <= 5; attempt++) {

@@ -168,6 +168,12 @@ test.describe("S3 · Urgent injection 2:1", () => {
     await loginAs(page, accounts.reception);
     await expect(page).toHaveURL(/\/reception/);
 
+    // The console shows "Loading queue…" until the queue fetch resolves: wait for real rows
+    // before snapshotting the body text (otherwise this races the loading state).
+    await expect(
+      page.locator(".cq-reception-table tbody tr").first(),
+    ).toBeVisible({ timeout: 20_000 });
+
     const body = await page.locator("body").innerText();
     expect(body.toLowerCase()).toMatch(/urgent|عاجل/);
 
@@ -313,7 +319,9 @@ test.describe("S7 · Multi-clinic switcher", () => {
       .locator("button.cq-clinic-pick")
       .filter({ hasText: /smile|سمايل/i })
       .click();
-    await page.waitForURL((u) => !u.pathname.includes("login"));
+    // The picker lives at /choose-clinic (not /login): wait until the switch-clinic call has
+    // finished and the app navigated away, otherwise goto() aborts it before the cookie is set.
+    await page.waitForURL((u) => !/login|choose-clinic/.test(u.pathname));
     await page.goto("/reception");
     await expect(page).toHaveURL(/\/forbidden/);
     await assertNoRawClinicUuid(page);
