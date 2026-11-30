@@ -37,6 +37,9 @@ public class Clinic : BaseEntity
 
     public string? QrCodeUrl { get; set; }
 
+    /// <summary>UTC time the owner finished (or dismissed) the new-clinic setup wizard; null while setup is pending.</summary>
+    public DateTime? OnboardingCompletedAt { get; set; }
+
     public ClinicStatus Status { get; set; } = ClinicStatus.Active;
 
     /// <summary>Average of post-visit ratings (FR-095); null when no ratings yet.</summary>

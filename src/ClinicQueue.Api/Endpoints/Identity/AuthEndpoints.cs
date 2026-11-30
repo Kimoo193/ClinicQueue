@@ -69,6 +69,11 @@ public static class AuthEndpoints
             .WithName("CompletePhoneVerification")
             .WithSummary("Self-activate an offline account with the SMS code: set password, accept terms");
 
+        auth.MapPost("/accept-terms", AcceptTermsAsync)
+            .RequireAuthorization()
+            .WithName("AcceptTerms")
+            .WithSummary("Record acceptance of the current Terms / Privacy Policy for the signed-in user");
+
         auth.MapPost("/logout", LogoutAsync)
             .WithName("Logout")
             .WithSummary("Revoke refresh token and clear auth cookies");
@@ -227,7 +232,7 @@ public static class AuthEndpoints
             .Distinct()
             .ToList();
 
-        return Results.Ok(new AuthUserResponse(user.Id, roles, clinicId, summaries));
+        return Results.Ok(new AuthUserResponse(user.Id, roles, clinicId, summaries, LegalDocuments.NeedsAcceptance(user.TermsVersion)));
     }
 
     // Registration is anonymous. The global User identity lives in a non-tenant table (no RLS), so
@@ -424,7 +429,7 @@ public static class AuthEndpoints
             .Select(m => new ClinicMembershipSummary(m.ClinicId, m.ClinicName, m.Role.ToString()))
             .ToList();
 
-        return Results.Ok(new AuthUserResponse(user.Id, roles, clinicId, summaries));
+        return Results.Ok(new AuthUserResponse(user.Id, roles, clinicId, summaries, LegalDocuments.NeedsAcceptance(user.TermsVersion)));
     }
 
     private static async Task<IResult> SwitchClinicAsync(
@@ -469,7 +474,7 @@ public static class AuthEndpoints
             .Select(m => new ClinicMembershipSummary(m.ClinicId, m.ClinicName, m.Role.ToString()))
             .ToList();
 
-        return Results.Ok(new AuthUserResponse(user.Id, roles, request.ClinicId, summaries));
+        return Results.Ok(new AuthUserResponse(user.Id, roles, request.ClinicId, summaries, LegalDocuments.NeedsAcceptance(user.TermsVersion)));
     }
 
     private static async Task<IResult> RefreshAsync(
@@ -492,6 +497,42 @@ public static class AuthEndpoints
 
         tokenService.WriteAuthCookies(httpContext.Response, pair);
         return Results.Ok(new { refreshed = true });
+    }
+
+    // Generic acceptance gate: staff accounts are provisioned without the person ever seeing the Terms,
+    // and a LegalDocuments.CurrentVersion bump invalidates everyone's prior acceptance. Login/me expose
+    // TermsAcceptanceRequired; the web app blocks until this endpoint records the current version.
+    // Users is a global (non-tenant) table, so the RLS-enforced AppDbContext is correct here.
+    private static async Task<IResult> AcceptTermsAsync(
+        AcceptTermsRequest request,
+        HttpContext httpContext,
+        IValidator<AcceptTermsRequest> validator,
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var userIdRaw = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? httpContext.User.FindFirstValue("sub");
+        if (!Guid.TryParse(userIdRaw, out var userId))
+        {
+            return Results.Unauthorized();
+        }
+
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        user.TermsAcceptedAt = DateTime.UtcNow;
+        user.TermsVersion = request.TermsVersion;
+        await db.SaveChangesAsync(cancellationToken);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> LogoutAsync(

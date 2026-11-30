@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
+import { TermsAcceptField } from "@/features/legal/TermsAcceptField";
+
 import { useAuth } from "./AuthProvider";
 import { RegisterError } from "./api";
-import { TermsCheckbox } from "./TermsCheckbox";
 
 export function RegisterPage() {
   const { t } = useTranslation();
@@ -89,7 +90,7 @@ export function RegisterPage() {
         </label>
         <p className="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
 
-        <TermsCheckbox id="accept-terms" checked={acceptTerms} onChange={setAcceptTerms} />
+        <TermsAcceptField id="accept-terms" checked={acceptTerms} onChange={setAcceptTerms} />
 
         {offlineRecordExists ? (
           <p className="cq-alert" role="alert">

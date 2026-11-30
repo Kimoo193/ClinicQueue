@@ -101,6 +101,9 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("OnboardingCompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PrimaryColor")
                         .HasColumnType("text");
 

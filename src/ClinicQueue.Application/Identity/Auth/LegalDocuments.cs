@@ -10,6 +10,10 @@ public static class LegalDocuments
 
     public const int MaxVersionLength = 20;
 
+    /// <summary>True when the user has not accepted the current document version (never accepted, or version bumped).</summary>
+    public static bool NeedsAcceptance(string? acceptedVersion) =>
+        !string.Equals(acceptedVersion, CurrentVersion, StringComparison.Ordinal);
+
     /// <summary>Requires the explicit acceptance flag and the exact current document version.</summary>
     public static void RequireAcceptance<T>(
         this AbstractValidator<T> validator,

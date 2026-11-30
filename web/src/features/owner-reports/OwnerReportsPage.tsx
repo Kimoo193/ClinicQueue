@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
+import { FinishSetupBanner } from "@/features/owner-onboarding/FinishSetupBanner";
 
 import {
   getAbsenceRateReport,
@@ -167,6 +168,7 @@ export function OwnerReportsPage() {
   return (
     <div className="space-y-8">
       <div className="cq-page cq-owner-reports">
+        <FinishSetupBanner />
         <header className="cq-page-header">
           <h1 className="cq-page-title">{t("ownerReports.title")}</h1>
           <p className="cq-page-subtitle">{t("ownerReports.subtitle")}</p>

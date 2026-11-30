@@ -7,11 +7,11 @@ import { useActiveClinic } from "@/features/auth/AuthProvider";
 
 import {
   getClinicBranding,
-  getClinicQr,
   getClinicSettings,
   patchClinicBranding,
   patchClinicSettings,
 } from "./api";
+import { ClinicShareCard } from "./ClinicShareCard";
 
 export function OwnerSettingsPage() {
   const { t } = useTranslation();
@@ -41,11 +41,6 @@ export function OwnerSettingsPage() {
   const brandingQuery = useQuery({
     queryKey: ["owner-branding", clinicId],
     queryFn: () => getClinicBranding(clinicId),
-  });
-
-  const qrQuery = useQuery({
-    queryKey: ["owner-qr", clinicId],
-    queryFn: () => getClinicQr(clinicId),
   });
 
   useEffect(() => {
@@ -119,12 +114,6 @@ export function OwnerSettingsPage() {
     event.preventDefault();
     brandingMutation.mutate();
   };
-
-  const entryPath = qrQuery.data?.subdomainSlug
-    ? `/r/${qrQuery.data.subdomainSlug}`
-    : settingsQuery.data?.subdomainSlug
-      ? `/r/${settingsQuery.data.subdomainSlug}`
-      : null;
 
   const loadError =
     settingsQuery.isError || brandingQuery.isError
@@ -330,33 +319,10 @@ export function OwnerSettingsPage() {
         <p className="mb-3 text-sm text-muted-foreground">
           {t("ownerSettings.qrHint")}
         </p>
-        {qrQuery.isLoading ? (
-          <p className="cq-status">{t("ownerSettings.loading")}</p>
-        ) : entryPath ? (
-          <div className="flex flex-col gap-2">
-            <p className="cq-field-mono text-sm break-all">
-              {typeof window !== "undefined"
-                ? `${window.location.origin}${entryPath}`
-                : entryPath}
-            </p>
-            {qrQuery.data?.qrCodeUrl ? (
-              <a
-                href={qrQuery.data.qrCodeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm text-primary underline"
-              >
-                {t("ownerSettings.openQr")}
-              </a>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("ownerSettings.qrLinkOnly")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="cq-empty-friendly">{t("ownerSettings.qrUnavailable")}</p>
-        )}
+        <ClinicShareCard
+          clinicId={clinicId}
+          fallbackSlug={settingsQuery.data?.subdomainSlug}
+        />
       </section>
     </section>
   );

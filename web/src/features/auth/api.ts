@@ -125,6 +125,38 @@ export async function completePhoneVerification(
   }
 }
 
+export async function acceptTermsRequest(): Promise<void> {
+  const response = await apiFetch("/api/v1/auth/accept-terms", {
+    method: "POST",
+    body: JSON.stringify({ acceptTerms: true, termsVersion: TERMS_VERSION }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+}
+
+export async function createClinicRequest(input: {
+  name: string;
+  specialty: string;
+  contact: string | null;
+  adminEmail: string;
+  adminPassword: string;
+  acceptTerms: boolean;
+}): Promise<{ clinicId: string; subdomainSlug: string }> {
+  const response = await apiFetch("/api/v1/clinics", {
+    method: "POST",
+    skipUnauthorizedHandler: true,
+    body: JSON.stringify({ ...input, termsVersion: TERMS_VERSION }),
+  });
+
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+
+  return (await response.json()) as { clinicId: string; subdomainSlug: string };
+}
+
 export async function switchClinicRequest(
   clinicId: string,
 ): Promise<AuthUserResponse> {

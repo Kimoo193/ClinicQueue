@@ -562,7 +562,11 @@
     "qrHint": "Print or share this link at reception. Patients open it to register into this clinic.",
     "openQr": "Open QR image",
     "qrLinkOnly": "No QR image stored yet — share the join link above.",
-    "qrUnavailable": "Join link is not available for this clinic."
+    "qrUnavailable": "Join link is not available for this clinic.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "shareLink": "Share",
+    "printLink": "Print"
   },
   "ownerReports": {
     "title": "Clinic reports & staff",
@@ -846,5 +850,82 @@
     "requestFailed": "Could not send the code. Try again in a moment.",
     "completeFailed": "Could not activate the account. Check the details and try again.",
     "hasAccount": "Already activated?"
+  },
+  "terms": {
+    "gateTitle": "Accept the updated terms",
+    "gateSubtitle": "To keep using ClinicQueue, please review and accept our current Terms of Service and Privacy Policy.",
+    "gateAccept": "Accept and continue",
+    "gateAccepting": "Saving…",
+    "gateFailed": "Could not record your acceptance. Please try again.",
+    "gateLogout": "Sign out"
+  },
+  "clinicSignup": {
+    "cta": "Register your clinic",
+    "title": "Register your clinic",
+    "subtitle": "Create the clinic and your owner account. You will set up the rest in a few quick steps.",
+    "name": "Clinic name",
+    "specialty": "Specialty",
+    "contact": "Clinic phone (optional)",
+    "adminEmail": "Your email",
+    "submit": "Create clinic",
+    "creating": "Creating…",
+    "failed": "Could not create the clinic."
+  },
+  "onboarding": {
+    "title": "Set up your clinic",
+    "subtitle": "Four quick steps. Each one saves on its own, and you can skip any step and come back later.",
+    "progressLabel": "Setup progress",
+    "progress": "Step {{current}} of {{total}}",
+    "steps": {
+      "profile": "Clinic profile",
+      "rules": "Hours and queue rules",
+      "staff": "Invite your team",
+      "share": "QR and join link"
+    },
+    "back": "Back",
+    "skip": "Skip",
+    "next": "Next",
+    "saveAndContinue": "Save and continue",
+    "finish": "Finish setup",
+    "bannerTitle": "Finish setting up your clinic",
+    "bannerBody": "Add your hours, queue rules, team, and share your QR code with patients.",
+    "bannerCta": "Continue setup",
+    "profile": {
+      "name": "Clinic name",
+      "specialty": "Specialty",
+      "timezoneHint": "Queue times and reports use this timezone.",
+      "logoHint": "Paste a link to your logo image.",
+      "colorInvalid": "Colors must be hex values such as #1B3A6B."
+    },
+    "rules": {
+      "hoursTitle": "Working days and hours",
+      "hoursHint": "Tick the days the clinic is open.",
+      "opens": "opens",
+      "closes": "closes",
+      "hoursInvalid": "Closing time must be after opening time on every open day."
+    },
+    "staff": {
+      "hint": "Add receptionists and the doctor. You can also manage them later from Reports.",
+      "loadError": "Could not load the list.",
+      "none": "No one added yet.",
+      "remove": "Remove",
+      "receptionists": {
+        "title": "Receptionists",
+        "invite": "Invite receptionist"
+      },
+      "doctors": {
+        "title": "Doctor",
+        "invite": "Invite doctor"
+      }
+    },
+    "days": {
+      "sat": "Saturday",
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday"
+    }
   }
 }

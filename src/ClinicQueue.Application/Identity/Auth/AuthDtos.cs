@@ -21,7 +21,16 @@ public sealed record AuthUserResponse(
     Guid UserId,
     IReadOnlyList<string> Roles,
     Guid? ClinicId = null,
-    IReadOnlyList<ClinicMembershipSummary>? Memberships = null);
+    IReadOnlyList<ClinicMembershipSummary>? Memberships = null,
+    bool TermsAcceptanceRequired = false);
+
+/// <summary>Accept the CURRENT Privacy Policy / Terms (first login of staff-provisioned accounts, or after a version bump).</summary>
+public sealed record AcceptTermsRequest(bool AcceptTerms = false, string? TermsVersion = null);
+
+public sealed class AcceptTermsRequestValidator : AbstractValidator<AcceptTermsRequest>
+{
+    public AcceptTermsRequestValidator() => this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
+}
 
 /// <summary>Re-issue a tenant-scoped token for another clinic the user is a member of.</summary>
 public sealed record SwitchClinicRequest(Guid ClinicId);

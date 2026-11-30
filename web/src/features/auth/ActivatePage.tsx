@@ -10,7 +10,7 @@ import {
   requestPhoneVerification,
 } from "./api";
 import { useAuth } from "./AuthProvider";
-import { TermsCheckbox } from "./TermsCheckbox";
+import { TermsAcceptField } from "@/features/legal/TermsAcceptField";
 
 type Step = "phone" | "code";
 
@@ -160,7 +160,7 @@ export function ActivatePage() {
           </label>
           <p className="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
 
-          <TermsCheckbox id="activate-accept-terms" checked={acceptTerms} onChange={setAcceptTerms} />
+          <TermsAcceptField id="activate-accept-terms" checked={acceptTerms} onChange={setAcceptTerms} />
 
           {error ? (
             <p className="cq-alert" role="alert">

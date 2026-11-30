@@ -1,16 +1,17 @@
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 
-type TermsCheckboxProps = {
+/** "I agree to the Terms and Privacy Policy" checkbox shared by every sign-up / acceptance surface. */
+export function TermsAcceptField({
+  id,
+  checked,
+  onChange,
+}: {
   id: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
-};
-
-/** "I agree to the Terms and Privacy Policy" — shared by register and phone activation. */
-export function TermsCheckbox({ id, checked, onChange }: TermsCheckboxProps) {
+}) {
   const { t } = useTranslation();
-
   return (
     <div className="cq-check items-start">
       <input

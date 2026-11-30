@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ClinicQueue.Application.Identity;
+using ClinicQueue.Domain.Identity;
 using ClinicQueue.Infrastructure.Authorization;
 using ClinicQueue.Infrastructure.Tenancy;
 using FluentValidation;
@@ -13,22 +14,48 @@ public static class MembershipEndpoints
 {
     public static RouteGroupBuilder MapMembershipEndpoints(this RouteGroupBuilder group)
     {
-        group.MapPost("/clinics/{clinicId:guid}/memberships/receptionists", InviteReceptionistAsync)
+        group.MapPost("/clinics/{clinicId:guid}/memberships/receptionists",
+                (Guid clinicId, InviteReceptionistRequest request, HttpContext http, IValidator<InviteReceptionistRequest> v, IInviteReceptionistHandler h, CancellationToken ct) =>
+                    InviteAsync(ClinicRole.Receptionist, clinicId, request, http, v, h, ct))
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("InviteReceptionist");
 
-        group.MapGet("/clinics/{clinicId:guid}/memberships/receptionists", ListReceptionistsAsync)
+        group.MapGet("/clinics/{clinicId:guid}/memberships/receptionists",
+                (Guid clinicId, HttpContext http, IListReceptionistsHandler h, CancellationToken ct) =>
+                    ListAsync(ClinicRole.Receptionist, clinicId, http, h, ct))
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("ListReceptionists");
 
-        group.MapDelete("/clinics/{clinicId:guid}/memberships/receptionists/{membershipId:guid}", RevokeReceptionistAsync)
+        group.MapDelete("/clinics/{clinicId:guid}/memberships/receptionists/{membershipId:guid}",
+                (Guid clinicId, Guid membershipId, HttpContext http, IRevokeReceptionistHandler h, CancellationToken ct) =>
+                    RevokeAsync(ClinicRole.Receptionist, clinicId, membershipId, http, h, ct))
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("RevokeReceptionist");
+
+        // Doctor provisioning (onboarding wizard): same handlers, Doctor role.
+        group.MapPost("/clinics/{clinicId:guid}/memberships/doctors",
+                (Guid clinicId, InviteReceptionistRequest request, HttpContext http, IValidator<InviteReceptionistRequest> v, IInviteReceptionistHandler h, CancellationToken ct) =>
+                    InviteAsync(ClinicRole.Doctor, clinicId, request, http, v, h, ct))
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("InviteDoctor");
+
+        group.MapGet("/clinics/{clinicId:guid}/memberships/doctors",
+                (Guid clinicId, HttpContext http, IListReceptionistsHandler h, CancellationToken ct) =>
+                    ListAsync(ClinicRole.Doctor, clinicId, http, h, ct))
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("ListDoctors");
+
+        group.MapDelete("/clinics/{clinicId:guid}/memberships/doctors/{membershipId:guid}",
+                (Guid clinicId, Guid membershipId, HttpContext http, IRevokeReceptionistHandler h, CancellationToken ct) =>
+                    RevokeAsync(ClinicRole.Doctor, clinicId, membershipId, http, h, ct))
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("RevokeDoctor");
 
         return group;
     }
 
-    private static async Task<IResult> InviteReceptionistAsync(
+    private static async Task<IResult> InviteAsync(
+        ClinicRole role,
         Guid clinicId,
         InviteReceptionistRequest request,
         HttpContext httpContext,
@@ -51,7 +78,7 @@ public static class MembershipEndpoints
         try
         {
             var result = await handler.HandleAsync(
-                new InviteReceptionistCommand(clinicId, access.UserId!.Value, request.Email, request.Name),
+                new InviteReceptionistCommand(clinicId, access.UserId!.Value, request.Email, request.Name, role),
                 cancellationToken);
 
             return Results.Created(
@@ -64,7 +91,8 @@ public static class MembershipEndpoints
         }
     }
 
-    private static async Task<IResult> ListReceptionistsAsync(
+    private static async Task<IResult> ListAsync(
+        ClinicRole role,
         Guid clinicId,
         HttpContext httpContext,
         IListReceptionistsHandler handler,
@@ -76,7 +104,7 @@ public static class MembershipEndpoints
             return access.Error;
         }
 
-        var rows = await handler.HandleAsync(clinicId, cancellationToken);
+        var rows = await handler.HandleAsync(clinicId, cancellationToken, role);
         return Results.Ok(rows.Select(r => new
         {
             membershipId = r.MembershipId,
@@ -87,7 +115,8 @@ public static class MembershipEndpoints
         }));
     }
 
-    private static async Task<IResult> RevokeReceptionistAsync(
+    private static async Task<IResult> RevokeAsync(
+        ClinicRole role,
         Guid clinicId,
         Guid membershipId,
         HttpContext httpContext,
@@ -103,7 +132,7 @@ public static class MembershipEndpoints
         try
         {
             await handler.HandleAsync(
-                new RevokeReceptionistCommand(clinicId, access.UserId!.Value, membershipId),
+                new RevokeReceptionistCommand(clinicId, access.UserId!.Value, membershipId, role),
                 cancellationToken);
             return Results.NoContent();
         }

@@ -124,6 +124,7 @@ public sealed class DemoSeeder
             AutoAbsenceTimeoutMinutes = 15,
             RepeatedAbsenceThreshold = 2,
             Timezone = "Africa/Cairo",
+            OnboardingCompletedAt = DateTime.UtcNow,
             SubdomainSlug = "ghada",
             QrCodeUrl = $"{BaseUrl}/r/ghada",
             Status = ClinicStatus.Active,
@@ -140,6 +141,7 @@ public sealed class DemoSeeder
             AutoAbsenceTimeoutMinutes = 15,
             RepeatedAbsenceThreshold = 2,
             Timezone = "Africa/Cairo",
+            OnboardingCompletedAt = DateTime.UtcNow,
             SubdomainSlug = "smile",
             QrCodeUrl = $"{BaseUrl}/r/smile",
             Status = ClinicStatus.Active,
@@ -526,6 +528,10 @@ public sealed class DemoSeeder
             EmailOrPhone = email.ToLowerInvariant(),
             PasswordHash = _passwordHash,
             IsSuperAdmin = isSuperAdmin,
+            // Demo accounts count as having accepted the current terms so logins land on their console
+            // instead of the accept-terms gate (the gate itself is covered by integration tests).
+            TermsAcceptedAt = DateTime.UtcNow,
+            TermsVersion = ClinicQueue.Application.Identity.Auth.LegalDocuments.CurrentVersion,
         };
         db.Users.Add(user);
         return user.Id;

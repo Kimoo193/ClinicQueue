@@ -14,6 +14,8 @@ export type ClinicMembership = {
 export type AuthUser = {
   userId: string;
   roles: string[];
+  /** True until the user accepts the current Terms / Privacy Policy version (see TermsGate). */
+  termsAcceptanceRequired?: boolean;
 };
 
 export type ActiveClinic = {
@@ -27,6 +29,7 @@ export type AuthUserResponse = {
   roles: string[];
   clinicId?: string | null;
   memberships?: ClinicMembership[] | null;
+  termsAcceptanceRequired?: boolean;
 };
 
 export type PublicClinicProfile = {

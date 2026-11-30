@@ -1,3 +1,4 @@
+using ClinicQueue.Application.Identity.Auth;
 using FluentValidation;
 
 namespace ClinicQueue.Application.Identity.Clinics;
@@ -7,7 +8,9 @@ public sealed record CreateClinicRequest(
     string Specialty,
     string? Contact,
     string AdminEmail,
-    string AdminPassword);
+    string AdminPassword,
+    bool AcceptTerms = false,
+    string? TermsVersion = null);
 
 public sealed record CreateClinicResponse(Guid ClinicId, string SubdomainSlug, string? QrCodeUrl);
 
@@ -22,7 +25,13 @@ public sealed record PublicClinicProfileResponse(
     string? SecondaryColor,
     string PriorityMode = "RequestWithApproval");
 
-public sealed record UpdateBrandingRequest(string? LogoUrl, string? PrimaryColor, string? SecondaryColor);
+/// <summary>Branding plus the basic clinic profile (name, specialty) edited together in onboarding step 1.</summary>
+public sealed record UpdateBrandingRequest(
+    string? LogoUrl,
+    string? PrimaryColor,
+    string? SecondaryColor,
+    string? Name = null,
+    string? Specialty = null);
 
 public sealed record UpdateSettingsRequest(
     int? UrgentRatio,
@@ -41,6 +50,7 @@ public sealed class CreateClinicRequestValidator : AbstractValidator<CreateClini
         RuleFor(x => x.Specialty).NotEmpty().MaximumLength(200);
         RuleFor(x => x.AdminEmail).NotEmpty().MaximumLength(320);
         RuleFor(x => x.AdminPassword).NotEmpty().MinimumLength(8).MaximumLength(128);
+        this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
     }
 }
 
@@ -51,6 +61,8 @@ public sealed class UpdateBrandingRequestValidator : AbstractValidator<UpdateBra
         RuleFor(x => x.PrimaryColor).MaximumLength(32).When(x => x.PrimaryColor is not null);
         RuleFor(x => x.SecondaryColor).MaximumLength(32).When(x => x.SecondaryColor is not null);
         RuleFor(x => x.LogoUrl).MaximumLength(2048).When(x => x.LogoUrl is not null);
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(200).When(x => x.Name is not null);
+        RuleFor(x => x.Specialty).NotEmpty().MaximumLength(200).When(x => x.Specialty is not null);
     }
 }
 

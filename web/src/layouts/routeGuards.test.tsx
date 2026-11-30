@@ -65,6 +65,7 @@ function stubAuth(
     login: overrides.login ?? vi.fn(),
     register: overrides.register ?? vi.fn(),
     logout: overrides.logout ?? vi.fn(),
+    acceptTerms: overrides.acceptTerms ?? vi.fn(),
     switchClinic: overrides.switchClinic ?? vi.fn(),
   };
 }

@@ -17,6 +17,7 @@ import {
 import { setUnauthorizedHandler } from "@/lib/api";
 
 import {
+  acceptTermsRequest,
   loginRequest,
   logoutRequest,
   meRequest,
@@ -55,6 +56,8 @@ export type AuthContextValue = {
     acceptTerms: boolean,
   ) => Promise<void>;
   logout: () => Promise<void>;
+  /** Records acceptance of the current Terms / Privacy Policy and lifts the TermsGate. */
+  acceptTerms: () => Promise<void>;
   switchClinic: (clinicId: string) => Promise<string>;
 };
 
@@ -79,7 +82,11 @@ function applyAuthResponse(
 ): void {
   const memberships = data.memberships ?? [];
   setMemberships(memberships);
-  setUser({ userId: data.userId, roles: data.roles });
+  setUser({
+    userId: data.userId,
+    roles: data.roles,
+    termsAcceptanceRequired: data.termsAcceptanceRequired === true,
+  });
 
   if (data.clinicId) {
     const clinicRoles = rolesInClinic(memberships, data.clinicId);
@@ -214,6 +221,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearAuth, navigate]);
 
+  const acceptTerms = useCallback(async () => {
+    await acceptTermsRequest();
+    setUser((current) =>
+      current ? { ...current, termsAcceptanceRequired: false } : current,
+    );
+  }, []);
+
   const switchClinic = useCallback(async (clinicId: string) => {
     const data = await switchClinicRequest(clinicId);
     clearAllConsultDrafts();
@@ -230,6 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      acceptTerms,
       switchClinic,
     }),
     [
@@ -240,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      acceptTerms,
       switchClinic,
     ],
   );

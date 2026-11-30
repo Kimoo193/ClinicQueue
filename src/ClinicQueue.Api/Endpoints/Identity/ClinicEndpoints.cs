@@ -52,6 +52,11 @@ public static class ClinicEndpoints
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("UpdateClinicSettings");
 
+        group.MapPost("/clinics/{clinicId:guid}/onboarding/complete", CompleteOnboardingAsync)
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("CompleteClinicOnboarding")
+            .WithSummary("Mark the new-clinic setup wizard as finished (idempotent)");
+
         group.MapGet("/clinics/{clinicId:guid}/qr-code", GetQrCodeAsync)
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("GetClinicQrCode");
@@ -128,7 +133,9 @@ public static class ClinicEndpoints
             user = new User
             {
                 EmailOrPhone = email,
-                PasswordHash = passwordHasher.Hash(request.AdminPassword)
+                PasswordHash = passwordHasher.Hash(request.AdminPassword),
+                TermsAcceptedAt = DateTime.UtcNow,
+                TermsVersion = request.TermsVersion
             };
             privileged.Users.Add(user);
         }
@@ -195,6 +202,7 @@ public static class ClinicEndpoints
         return Results.Ok(new
         {
             clinicId,
+            profile = new { clinic.Name, clinic.Specialty },
             branding = new { clinic.LogoUrl, clinic.PrimaryColor, clinic.SecondaryColor }
         });
     }
@@ -226,6 +234,8 @@ public static class ClinicEndpoints
             return Results.NotFound();
         }
 
+        if (request.Name is not null) clinic.Name = request.Name.Trim();
+        if (request.Specialty is not null) clinic.Specialty = request.Specialty.Trim();
         if (request.LogoUrl is not null) clinic.LogoUrl = request.LogoUrl;
         if (request.PrimaryColor is not null) clinic.PrimaryColor = request.PrimaryColor;
         if (request.SecondaryColor is not null) clinic.SecondaryColor = request.SecondaryColor;
@@ -242,6 +252,7 @@ public static class ClinicEndpoints
         return Results.Ok(new
         {
             clinicId,
+            profile = new { clinic.Name, clinic.Specialty },
             branding = new { clinic.LogoUrl, clinic.PrimaryColor, clinic.SecondaryColor }
         });
     }
@@ -270,6 +281,7 @@ public static class ClinicEndpoints
             clinicId,
             name = clinic.Name,
             subdomainSlug = clinic.SubdomainSlug,
+            onboardingCompletedAt = clinic.OnboardingCompletedAt,
             settings = new
             {
                 clinic.UrgentRatio,
@@ -367,6 +379,41 @@ public static class ClinicEndpoints
                 priorityMode = clinic.PriorityMode.ToString()
             }
         });
+    }
+
+    private static async Task<IResult> CompleteOnboardingAsync(
+        Guid clinicId,
+        HttpContext httpContext,
+        AppDbContext db,
+        IAuditService audit,
+        CancellationToken cancellationToken)
+    {
+        var tenantCheck = EnsureJwtClinic(httpContext, clinicId);
+        if (tenantCheck is not null)
+        {
+            return tenantCheck;
+        }
+
+        var clinic = await db.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, cancellationToken);
+        if (clinic is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (clinic.OnboardingCompletedAt is null)
+        {
+            clinic.OnboardingCompletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            await audit.WriteAsync(
+                clinicId,
+                GetUserId(httpContext),
+                "clinic.onboarding.completed",
+                nameof(Clinic),
+                clinicId,
+                cancellationToken: cancellationToken);
+        }
+
+        return Results.Ok(new { clinicId, onboardingCompletedAt = clinic.OnboardingCompletedAt });
     }
 
     private static async Task<IResult> GetQrCodeAsync(

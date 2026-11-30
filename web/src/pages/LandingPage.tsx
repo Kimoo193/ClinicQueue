@@ -42,6 +42,9 @@ export function LandingPage() {
         <Button asChild variant="outline">
           <Link to="/register">{t("auth.register")}</Link>
         </Button>
+        <Button asChild variant="ghost">
+          <Link to="/clinic-signup">{t("clinicSignup.cta")}</Link>
+        </Button>
       </div>
     </section>
   );
