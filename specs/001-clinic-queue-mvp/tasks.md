@@ -360,10 +360,10 @@ corresponding parts of the base spec.
 - [X] T105 Exception tracking (Sentry, optional via DSN) for API and web, with PHI redaction (exception text, breadcrumbs, tracing off)
 - [ ] T106 New-clinic onboarding wizard: profile + branding, working hours + queue rules, invite staff, QR + share link (decided 2026-11-29)
 - [ ] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
-- [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step, no demo seed, uptime alert active
+- [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step (note: `render.yaml` currently sets `Database__ApplyMigrationsOnStartup=true` in Production — must be turned off, golden rule #8), no demo seed, uptime alert active
 - [X] T108 Call next auto-completes the patient currently Inside (decided 2026-11-29) — fixes E2E S1
-- [ ] T109 Fix E2E S3 (also fails on master): test reads the reception page before the queue finishes loading — wait for the queue table, then assert the Urgent row
-- [ ] T110 Fix E2E S4 (also fails on master): patient view never shows `.cq-queue-status[data-state="paused"]` after the doctor pauses; S7 is flaky depending on prior test state
+- [X] T109 Fix E2E S3 (also fails on master): test reads the reception page before the queue finishes loading — wait for the queue table, then assert the Urgent row
+- [X] T110 Fix E2E S4 (also fails on master): patient view never shows `.cq-queue-status[data-state="paused"]` after the doctor pauses; S7 is flaky depending on prior test state
 
 ---
 
