@@ -2,7 +2,8 @@
 
 **Branch**: `001-clinic-queue-mvp` | **Date**: 2026-07-09 | **Spec**: [spec.md](./spec.md)
 
-**Input**: Feature specification from `/specs/001-clinic-queue-mvp/spec.md`
+**Input**: Feature specification from `/specs/001-clinic-queue-mvp/spec.md`, amended by
+[`spec-addendum-01.md`](../../spec-addendum-01.md) (design notes for FR-110 → FR-136 in `docs/plan.md` §6)
 
 **Source of truth**: This plan formalizes the existing `docs/plan.md` (architecture
 already decided for this project) into Spec Kit format. It does not introduce new

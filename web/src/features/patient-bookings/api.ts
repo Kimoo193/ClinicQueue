@@ -1,3 +1,4 @@
+import { asString } from "../../lib/coerce";
 export type PatientAppointment = {
   appointmentId: string;
   clinicId: string;
@@ -24,6 +25,29 @@ export type Dependent = {
 };
 
 export type HistoryTab = "upcoming" | "completed" | "cancelled";
+
+export type PriorityMode =
+  | "NormalOnly"
+  | "RequestWithApproval"
+  | "ReceptionOnly";
+
+export async function getBookingPolicy(
+  clinicId: string,
+): Promise<{ priorityMode: PriorityMode }> {
+  const response = await fetch(`/api/v1/clinics/${clinicId}/booking-policy`, {
+    credentials: "include",
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+  const body = (await response.json()) as Record<string, unknown>;
+  return {
+    priorityMode: asString(
+      body.priorityMode ?? body.PriorityMode,
+      "RequestWithApproval",
+    ) as PriorityMode,
+  };
+}
 
 function csrfToken(): string | undefined {
   if (typeof document === "undefined") {

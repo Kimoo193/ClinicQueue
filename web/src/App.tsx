@@ -3,9 +3,13 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { LoginPage } from "@/features/auth/LoginPage";
+import { ActivatePage } from "@/features/auth/ActivatePage";
+import { ClinicSignUpPage } from "@/features/auth/ClinicSignUpPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { AdminConsolePage } from "@/features/admin-console/AdminConsolePage";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
+import { TermsGate } from "@/features/legal/TermsGate";
+import { OnboardingPage } from "@/features/owner-onboarding/OnboardingPage";
 import { OwnerReportsPage } from "@/features/owner-reports/OwnerReportsPage";
 import { OwnerSettingsPage } from "@/features/owner-settings/OwnerSettingsPage";
 import { PatientBookingsPage } from "@/features/patient-bookings/PatientBookingsPage";
@@ -25,6 +29,8 @@ import { ClinicEntryPage } from "@/pages/ClinicEntryPage";
 import { FindClinicPage } from "@/pages/FindClinicPage";
 import { ForbiddenPage } from "@/pages/ForbiddenPage";
 import { LandingPage } from "@/pages/LandingPage";
+import { PrivacyPage } from "@/pages/PrivacyPage";
+import { TermsPage } from "@/pages/TermsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -42,6 +48,10 @@ function AppRoutes() {
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="activate" element={<ActivatePage />} />
+        <Route path="clinic-signup" element={<ClinicSignUpPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="find-clinic" element={<FindClinicPage />} />
         <Route path="choose-clinic" element={<ChooseClinicPage />} />
         <Route path="r/:clinicSlug" element={<ClinicEntryPage />} />
@@ -76,6 +86,7 @@ function AppRoutes() {
           <Route index element={<Navigate to="reports" replace />} />
           <Route path="reports" element={<OwnerReportsPage />} />
           <Route path="settings" element={<OwnerSettingsPage />} />
+          <Route path="onboarding" element={<OnboardingPage />} />
         </Route>
       </Route>
 
@@ -95,7 +106,9 @@ export default function App() {
       <BrowserRouter>
         <AuthProvider>
           <QueueHubProvider>
-            <AppRoutes />
+            <TermsGate>
+              <AppRoutes />
+            </TermsGate>
           </QueueHubProvider>
         </AuthProvider>
       </BrowserRouter>

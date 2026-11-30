@@ -4,7 +4,7 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
+  type SyntheticEvent,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
+import { FinishSetupBanner } from "@/features/owner-onboarding/FinishSetupBanner";
 
 import {
   getAbsenceRateReport,
@@ -36,7 +37,9 @@ export function OwnerReportsPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
+  // Weekly by default: a full date range at daily granularity is dozens of rows and buries the
+  // summary callouts (busiest day, absence rate, revenue) below a long scroll on first load.
+  const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
   const [revokeTarget, setRevokeTarget] = useState<{
@@ -80,7 +83,7 @@ export function OwnerReportsPage() {
       setInviteName("");
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const revokeMutation = useMutation({
@@ -91,10 +94,10 @@ export function OwnerReportsPage() {
       setRevokeTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
-  const onInvite = (event: FormEvent) => {
+  const onInvite = (event: SyntheticEvent) => {
     event.preventDefault();
     inviteMutation.mutate();
   };
@@ -147,14 +150,15 @@ export function OwnerReportsPage() {
         ? t("ownerReports.insightAbsenceHigh", { rate: absencePct })
         : t("ownerReports.insightAbsenceOk", { rate: absencePct });
 
+  const firstPeakDay = peakDays[0];
   const peakInsight = !hasPeakHistory
     ? null
-    : peakDays.length > 0
+    : firstPeakDay !== undefined
       ? t("ownerReports.insightPeakDay", {
-          day: peakDayLabel(peakDays[0]!, t),
+          day: peakDayLabel(firstPeakDay, t),
         })
       : t("ownerReports.insightPeakHour", {
-          hour: `${peakHours[0]}:00`,
+          hour: `${String(peakHours[0])}:00`,
         });
 
   const revenueInsight = hasRevenueHistory
@@ -164,6 +168,7 @@ export function OwnerReportsPage() {
   return (
     <div className="space-y-8">
       <div className="cq-page cq-owner-reports">
+        <FinishSetupBanner />
         <header className="cq-page-header">
           <h1 className="cq-page-title">{t("ownerReports.title")}</h1>
           <p className="cq-page-subtitle">{t("ownerReports.subtitle")}</p>
@@ -185,7 +190,7 @@ export function OwnerReportsPage() {
               <input
                 type="date"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={(e) => { setFrom(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -194,7 +199,7 @@ export function OwnerReportsPage() {
               <input
                 type="date"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => { setTo(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -203,7 +208,7 @@ export function OwnerReportsPage() {
               <select
                 value={period}
                 onChange={(e) =>
-                  setPeriod(e.target.value as "daily" | "weekly" | "monthly")
+                  { setPeriod(e.target.value as "daily" | "weekly" | "monthly"); }
                 }
                 className="cq-field"
               >
@@ -240,9 +245,8 @@ export function OwnerReportsPage() {
                         <span
                           className="cq-chart-bar-fill"
                           style={{
-                            width: `${Math.max(
-                              4,
-                              (point.count / volumeMax) * 100,
+                            width: `${String(
+                              Math.max(4, (point.count / volumeMax) * 100),
                             )}%`,
                           }}
                         />
@@ -268,7 +272,7 @@ export function OwnerReportsPage() {
                     <div
                       className="cq-chart-gauge-fill"
                       style={{
-                        width: `${Math.min(100, Math.max(2, absencePct))}%`,
+                        width: `${String(Math.min(100, Math.max(2, absencePct)))}%`,
                       }}
                     />
                   </div>
@@ -305,7 +309,7 @@ export function OwnerReportsPage() {
                                 className="cq-chart-bar-fill"
                                 data-tone="secondary"
                                 style={{
-                                  width: `${Math.max(20, 100 - index * 18)}%`,
+                                  width: `${String(Math.max(20, 100 - index * 18))}%`,
                                 }}
                               />
                             </span>
@@ -332,7 +336,7 @@ export function OwnerReportsPage() {
                                 className="cq-chart-bar-fill"
                                 data-tone="secondary"
                                 style={{
-                                  width: `${Math.max(20, 100 - index * 18)}%`,
+                                  width: `${String(Math.max(20, 100 - index * 18))}%`,
                                 }}
                               />
                             </span>
@@ -382,7 +386,7 @@ export function OwnerReportsPage() {
                 required
                 autoComplete="email"
                 value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
+                onChange={(e) => { setInviteEmail(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -392,7 +396,7 @@ export function OwnerReportsPage() {
                 required
                 autoComplete="name"
                 value={inviteName}
-                onChange={(e) => setInviteName(e.target.value)}
+                onChange={(e) => { setInviteName(e.target.value); }}
                 className="cq-field"
               />
             </label>
@@ -435,10 +439,10 @@ export function OwnerReportsPage() {
                       variant="outline"
                       disabled={revokeMutation.isPending}
                       onClick={() =>
-                        setRevokeTarget({
+                        { setRevokeTarget({
                           membershipId: row.membershipId,
                           label: row.emailOrPhone,
-                        })
+                        }); }
                       }
                     >
                       {t("ownerReports.revoke")}
@@ -463,8 +467,8 @@ export function OwnerReportsPage() {
           cancelLabel={t("ownerReports.confirmCancel")}
           busy={revokeMutation.isPending}
           destructive
-          onCancel={() => setRevokeTarget(null)}
-          onConfirm={() => revokeMutation.mutate(revokeTarget.membershipId)}
+          onCancel={() => { setRevokeTarget(null); }}
+          onConfirm={() => { revokeMutation.mutate(revokeTarget.membershipId); }}
         />
       ) : null}
     </div>
@@ -554,7 +558,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className="cq-confirm-panel"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); }}
       >
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {title}

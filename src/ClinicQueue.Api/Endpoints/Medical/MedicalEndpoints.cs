@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ClinicQueue.Application.Abstractions;
 using ClinicQueue.Application.Medical;
 using ClinicQueue.Domain.Identity;
@@ -36,7 +35,150 @@ public static class MedicalEndpoints
             .RequireAuthorization(Policies.Patient)
             .WithName("ListMyVisits");
 
+        // Doctor consultation screen: read context (identity, allergy, history, current draft) and
+        // upsert the note + prescription list in one call. Doctor policy includes ClinicOwner (read-only).
+        group.MapGet("/appointments/{id:guid}/consultation", GetConsultationAsync)
+            .RequireAuthorization(Policies.Doctor)
+            .WithName("GetConsultation");
+
+        group.MapPut("/appointments/{id:guid}/consultation", UpsertConsultationAsync)
+            .RequireAuthorization(Policies.Doctor)
+            .WithName("UpsertConsultation");
+
+        group.MapPut("/appointments/{id:guid}/pinned-note", UpdatePinnedNoteAsync)
+            .RequireAuthorization(Policies.Doctor)
+            .WithName("UpdatePinnedNote")
+            .WithSummary("Set or clear the doctor's private pinned note for this patient (FR-131)");
+
         return group;
+    }
+
+    private static async Task<IResult> GetConsultationAsync(
+        Guid id,
+        IGetConsultationContextHandler handler,
+        IAppDbContext db,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var ctx = await ResolveClinicalContextAsync(httpContext, db, cancellationToken);
+        if (ctx is null)
+        {
+            return Results.Problem(
+                detail: "clinic_id claim and an active clinical membership are required.",
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new GetConsultationContextQuery(
+                    ctx.Value.ClinicId,
+                    id,
+                    ctx.Value.UserId,
+                    ctx.Value.Role),
+                cancellationToken);
+            return Results.Ok(result);
+        }
+        catch (MedicalAccessException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return MapDomainError(ex);
+        }
+    }
+
+    private static async Task<IResult> UpdatePinnedNoteAsync(
+        Guid id,
+        UpdatePinnedNoteRequest request,
+        IValidator<UpdatePinnedNoteRequest> validator,
+        IUpdatePinnedNoteHandler handler,
+        IAppDbContext db,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        var ctx = await ResolveClinicalContextAsync(httpContext, db, cancellationToken);
+        if (ctx is null)
+        {
+            return Results.Problem(
+                detail: "clinic_id claim and an active clinical membership are required.",
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new UpdatePinnedNoteCommand(
+                    ctx.Value.ClinicId,
+                    id,
+                    ctx.Value.UserId,
+                    ctx.Value.Role,
+                    request.PinnedNote),
+                cancellationToken);
+            return Results.Ok(result);
+        }
+        catch (MedicalAccessException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return MapDomainError(ex);
+        }
+    }
+
+    private static async Task<IResult> UpsertConsultationAsync(
+        Guid id,
+        UpsertConsultationRequest request,
+        IValidator<UpsertConsultationRequest> validator,
+        IUpsertConsultationHandler handler,
+        IAppDbContext db,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        var ctx = await ResolveClinicalContextAsync(httpContext, db, cancellationToken);
+        if (ctx is null)
+        {
+            return Results.Problem(
+                detail: "clinic_id claim and an active clinical membership are required.",
+                statusCode: StatusCodes.Status403Forbidden);
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new UpsertConsultationCommand(
+                    ctx.Value.ClinicId,
+                    id,
+                    ctx.Value.UserId,
+                    ctx.Value.Role,
+                    request.Diagnosis,
+                    request.Notes,
+                    request.Prescriptions ?? Array.Empty<ConsultationPrescriptionInput>()),
+                cancellationToken);
+            return Results.Ok(result);
+        }
+        catch (MedicalAccessException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status403Forbidden);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return MapDomainError(ex);
+        }
     }
 
     private static async Task<IResult> CreateVisitAsync(
@@ -221,7 +363,7 @@ public static class MedicalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var userId = ResolveUserId(httpContext);
+        var userId = httpContext.User.ResolveUserId();
         if (userId is null)
         {
             return Results.Unauthorized();
@@ -238,8 +380,8 @@ public static class MedicalEndpoints
         IAppDbContext db,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
-        var userId = ResolveUserId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
+        var userId = httpContext.User.ResolveUserId();
         if (clinicId is null || userId is null)
         {
             return null;
@@ -283,18 +425,5 @@ public static class MedicalEndpoints
         }
 
         return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-    }
-
-    private static Guid? ResolveClinicId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(JwtTenantProvider.ClinicIdClaimType);
-        return Guid.TryParse(raw, out var clinicId) ? clinicId : null;
-    }
-
-    private static Guid? ResolveUserId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                  ?? httpContext.User.FindFirstValue("sub");
-        return Guid.TryParse(raw, out var userId) ? userId : null;
     }
 }

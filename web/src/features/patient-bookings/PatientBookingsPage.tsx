@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent, type SyntheticEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { todayInClinicTimezone } from "@/lib/datetime";
 import {
   cancelAppointment,
   createAppointment,
+  getBookingPolicy,
   listDependents,
   listMyAppointments,
   registerDependent,
@@ -35,7 +36,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
       if (typeof reader.result === "string") resolve(reader.result);
       else reject(new Error("empty"));
     };
-    reader.onerror = () => reject(reader.error ?? new Error("read failed"));
+    reader.onerror = () => { reject(reader.error ?? new Error("read failed")); };
     reader.readAsDataURL(file);
   });
 }
@@ -66,11 +67,28 @@ export function PatientBookingsPage({
     queryFn: () => listMyAppointments(tab),
   });
 
+  // Independent of the currently selected history tab — used to warn/guard against booking a
+  // second visit for the patient's own record while one is already upcoming (dependents are
+  // tracked separately, so booking for a different family member is unaffected).
+  const myUpcomingQuery = useQuery({
+    queryKey: ["patient-bookings", "upcoming"],
+    queryFn: () => listMyAppointments("upcoming"),
+  });
+
   const dependentsQuery = useQuery({
     queryKey: ["dependents", clinicId],
     queryFn: () => listDependents(clinicId),
     enabled: Boolean(clinicId),
   });
+
+  const policyQuery = useQuery({
+    queryKey: ["booking-policy", clinicId],
+    queryFn: () => getBookingPolicy(clinicId),
+    enabled: Boolean(clinicId),
+  });
+
+  const showUrgentRequest =
+    policyQuery.data?.priorityMode === "RequestWithApproval";
 
   const cancelMutation = useMutation({
     mutationFn: cancelAppointment,
@@ -78,7 +96,7 @@ export function PatientBookingsPage({
       setCancelTargetId(null);
       await queryClient.invalidateQueries({ queryKey: ["patient-bookings"] });
     },
-    onError: (error: Error) => setFormError(error.message),
+    onError: (error: Error) => { setFormError(error.message); },
   });
 
   const registerMutation = useMutation({
@@ -89,7 +107,7 @@ export function PatientBookingsPage({
       setFormError(null);
       await queryClient.invalidateQueries({ queryKey: ["dependents", clinicId] });
     },
-    onError: (error: Error) => setFormError(error.message),
+    onError: (error: Error) => { setFormError(error.message); },
   });
 
   const bookMutation = useMutation({
@@ -105,7 +123,7 @@ export function PatientBookingsPage({
       );
       await queryClient.invalidateQueries({ queryKey: ["patient-bookings"] });
     },
-    onError: (error: Error) => setFormError(error.message),
+    onError: (error: Error) => { setFormError(error.message); },
   });
 
   const clinicLabel = (
@@ -115,11 +133,13 @@ export function PatientBookingsPage({
   ) => {
     const uuidRe =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const usable = (value: string | null | undefined) =>
-      Boolean(value?.trim()) && !uuidRe.test(value!.trim());
+    const usable = (value: string | null | undefined): value is string => {
+      const trimmed = value?.trim();
+      return Boolean(trimmed) && !uuidRe.test(trimmed ?? "");
+    };
 
-    if (usable(apiName)) return apiName!.trim();
-    if (usable(apiSlug)) return apiSlug!.trim();
+    if (usable(apiName)) return apiName.trim();
+    if (usable(apiSlug)) return apiSlug.trim();
     const fromMembership = resolveClinicName(memberships, apptClinicId);
     if (usable(fromMembership)) return fromMembership;
     if (
@@ -150,7 +170,7 @@ export function PatientBookingsPage({
     return parsed.toLocaleDateString();
   };
 
-  const onRegisterDependent = (event: FormEvent) => {
+  const onRegisterDependent = (event: SyntheticEvent) => {
     event.preventDefault();
     registerMutation.mutate({
       clinicId,
@@ -179,11 +199,15 @@ export function PatientBookingsPage({
     }
   };
 
-  const onBook = (event: FormEvent) => {
+  const onBook = (event: SyntheticEvent) => {
     event.preventDefault();
     setBookSuccess(null);
     if (!bookForSelf && !selectedDependentId) {
       setFormError(t("patientBookings.selectDependent"));
+      return;
+    }
+    if (bookForSelf && hasActiveSelfBooking) {
+      setFormError(t("patientBookings.activeBookingWarning"));
       return;
     }
     if (method === "PhoneDeposit" && !depositProofUrl) {
@@ -203,6 +227,9 @@ export function PatientBookingsPage({
 
   const appointments = historyQuery.data ?? [];
   const dependents = dependentsQuery.data ?? [];
+  const hasActiveSelfBooking = (myUpcomingQuery.data ?? []).some(
+    (appt) => !appt.dependentId,
+  );
 
   return (
     <section className="cq-page">
@@ -252,7 +279,7 @@ export function PatientBookingsPage({
                 type="radio"
                 name="book-who"
                 checked={bookForSelf}
-                onChange={() => setBookForSelf(true)}
+                onChange={() => { setBookForSelf(true); }}
               />
               <span>{t("patientBookings.bookForSelf")}</span>
             </label>
@@ -261,18 +288,24 @@ export function PatientBookingsPage({
                 type="radio"
                 name="book-who"
                 checked={!bookForSelf}
-                onChange={() => setBookForSelf(false)}
+                onChange={() => { setBookForSelf(false); }}
               />
               <span>{t("patientBookings.bookForDependent")}</span>
             </label>
           </fieldset>
+
+          {bookForSelf && hasActiveSelfBooking ? (
+            <p className="cq-callout-info" role="note">
+              {t("patientBookings.activeBookingWarning")}
+            </p>
+          ) : null}
 
           {!bookForSelf ? (
             <label className="cq-label">
               <span>{t("patientBookings.bookFor")}</span>
               <select
                 value={selectedDependentId}
-                onChange={(e) => setSelectedDependentId(e.target.value)}
+                onChange={(e) => { setSelectedDependentId(e.target.value); }}
                 className="cq-field"
                 required
               >
@@ -290,17 +323,21 @@ export function PatientBookingsPage({
             <legend className="text-sm font-medium">
               {t("patientBookings.typeLegend")}
             </legend>
-            <label className="cq-check">
-              <input
-                type="checkbox"
-                checked={possibleUrgent}
-                onChange={(e) => setPossibleUrgent(e.target.checked)}
-              />
-              <span>{t("patientBookings.typeUrgent")}</span>
-            </label>
-            <p className="text-xs text-muted-foreground">
-              {t("patientBookings.typeUrgentHint")}
-            </p>
+            {showUrgentRequest ? (
+              <>
+                <label className="cq-check">
+                  <input
+                    type="checkbox"
+                    checked={possibleUrgent}
+                    onChange={(e) => { setPossibleUrgent(e.target.checked); }}
+                  />
+                  <span>{t("patientBookings.typeUrgent")}</span>
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {t("patientBookings.typeUrgentHint")}
+                </p>
+              </>
+            ) : null}
           </fieldset>
 
           <fieldset className="flex flex-col gap-2">
@@ -312,7 +349,7 @@ export function PatientBookingsPage({
                 type="radio"
                 name="book-method"
                 checked={method === "WalkIn"}
-                onChange={() => setMethod("WalkIn")}
+                onChange={() => { setMethod("WalkIn"); }}
               />
               <span>{t("patientBookings.methodWalkIn")}</span>
             </label>
@@ -321,7 +358,7 @@ export function PatientBookingsPage({
                 type="radio"
                 name="book-method"
                 checked={method === "PhoneDeposit"}
-                onChange={() => setMethod("PhoneDeposit")}
+                onChange={() => { setMethod("PhoneDeposit"); }}
               />
               <span>{t("patientBookings.methodDeposit")}</span>
             </label>
@@ -351,7 +388,12 @@ export function PatientBookingsPage({
             </label>
           ) : null}
 
-          <Button type="submit" disabled={bookMutation.isPending}>
+          <Button
+            type="submit"
+            disabled={
+              bookMutation.isPending || (bookForSelf && hasActiveSelfBooking)
+            }
+          >
             {bookMutation.isPending
               ? t("patientBookings.booking")
               : t("patientBookings.book")}
@@ -377,7 +419,7 @@ export function PatientBookingsPage({
                 role="tab"
                 aria-selected={tab === key}
                 variant={tab === key ? "default" : "ghost"}
-                onClick={() => setTab(key)}
+                onClick={() => { setTab(key); }}
               >
                 {t(`patientBookings.tabs.${key}`)}
               </Button>
@@ -456,7 +498,7 @@ export function PatientBookingsPage({
                         variant="outline"
                         size="sm"
                         disabled={cancelMutation.isPending}
-                        onClick={() => setCancelTargetId(appt.appointmentId)}
+                        onClick={() => { setCancelTargetId(appt.appointmentId); }}
                       >
                         {t("patientBookings.cancel")}
                       </Button>
@@ -483,7 +525,7 @@ export function PatientBookingsPage({
             <input
               required
               value={dependentName}
-              onChange={(e) => setDependentName(e.target.value)}
+              onChange={(e) => { setDependentName(e.target.value); }}
               className="cq-field"
             />
           </label>
@@ -493,7 +535,7 @@ export function PatientBookingsPage({
               required
               type="date"
               value={dependentDob}
-              onChange={(e) => setDependentDob(e.target.value)}
+              onChange={(e) => { setDependentDob(e.target.value); }}
               className="cq-field"
             />
           </label>
@@ -502,7 +544,7 @@ export function PatientBookingsPage({
             <select
               required
               value={dependentRel}
-              onChange={(e) => setDependentRel(e.target.value)}
+              onChange={(e) => { setDependentRel(e.target.value); }}
               className="cq-field"
             >
               {RELATIONSHIPS.map((rel) => (
@@ -559,7 +601,7 @@ export function PatientBookingsPage({
                 type="button"
                 variant="destructive"
                 disabled={cancelMutation.isPending}
-                onClick={() => cancelMutation.mutate(cancelTargetId)}
+                onClick={() => { cancelMutation.mutate(cancelTargetId); }}
               >
                 {t("patientBookings.cancelConfirmYes")}
               </Button>
@@ -567,7 +609,7 @@ export function PatientBookingsPage({
                 type="button"
                 variant="outline"
                 disabled={cancelMutation.isPending}
-                onClick={() => setCancelTargetId(null)}
+                onClick={() => { setCancelTargetId(null); }}
               >
                 {t("patientBookings.cancelConfirmNo")}
               </Button>

@@ -31,6 +31,7 @@ const STATUS_DETAIL_I18N: Partial<Record<QueueVisualState, string>> = {
 export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
   const { t } = useTranslation();
   const isYourTurn = model.visualState === "yourTurn";
+  const detailKey = STATUS_DETAIL_I18N[model.visualState];
   const showCount =
     model.countAhead !== null &&
     model.visualState !== "yourTurn" &&
@@ -119,7 +120,7 @@ export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
         role="status"
       >
         <p>{t(STATUS_I18N[model.visualState])}</p>
-        {STATUS_DETAIL_I18N[model.visualState] ? (
+        {detailKey ? (
           <p
             className={cn(
               "mt-1 text-sm font-normal",
@@ -128,7 +129,7 @@ export function LiveQueueCard({ model, className }: LiveQueueCardProps) {
                 : "opacity-90",
             )}
           >
-            {t(STATUS_DETAIL_I18N[model.visualState]!)}
+            {t(detailKey)}
           </p>
         ) : null}
       </div>
@@ -176,11 +177,18 @@ function LiveIndicator({
 
 function TypeBadge({ type }: { type: AppointmentTypeBadge }) {
   const { t } = useTranslation();
+  const isUrgent = type === "Urgent";
+  // Visible text stays terse ("Normal"/"Urgent"); the full sentence ("Visit priority: …") is
+  // exposed via title/aria-label so a first-time patient isn't left guessing what it contrasts
+  // against, without widening the compact badge for everyone.
   return (
-    <span className="cq-type-badge" data-type={type}>
-      {type === "Urgent"
-        ? t("patientQueue.type.urgent")
-        : t("patientQueue.type.normal")}
+    <span
+      className="cq-type-badge"
+      data-type={type}
+      title={t(isUrgent ? "patientQueue.type.urgentFull" : "patientQueue.type.normalFull")}
+      aria-label={t(isUrgent ? "patientQueue.type.urgentFull" : "patientQueue.type.normalFull")}
+    >
+      {t(isUrgent ? "patientQueue.type.urgent" : "patientQueue.type.normal")}
     </span>
   );
 }

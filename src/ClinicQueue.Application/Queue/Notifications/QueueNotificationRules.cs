@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Identity.Patients;
 using ClinicQueue.Application.Queue.Positioning;
 using ClinicQueue.Domain.Notifications;
 using ClinicQueue.Domain.Queue;
@@ -70,8 +71,18 @@ public sealed class QueueNotificationRules : IQueueNotificationRules
             .Where(a => a.Status == AppointmentStatus.Booked)
             .ToList();
 
+        var allowedRecipients = await AppAccessNotificationGate.FilterRecipientsWithAppAccessAsync(
+            _db,
+            booked.Select(a => a.BookedByUserId),
+            cancellationToken);
+
         foreach (var appointment in booked)
         {
+            if (!allowedRecipients.Contains(appointment.BookedByUserId))
+            {
+                continue;
+            }
+
             var result = _countAhead.ComputeFromSnapshot(
                 appointment,
                 sessionAppointments,

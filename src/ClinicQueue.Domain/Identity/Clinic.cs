@@ -19,6 +19,9 @@ public class Clinic : BaseEntity
     /// <summary>Normal patients confirmed before inserting one urgent (default 2).</summary>
     public int UrgentRatio { get; set; } = 2;
 
+    /// <summary>How urgency is requested/assigned for this clinic (FR-110). Default: RequestWithApproval.</summary>
+    public PriorityMode PriorityMode { get; set; } = PriorityMode.RequestWithApproval;
+
     /// <summary>Count-ahead threshold for "head to clinic" (default 4).</summary>
     public int HeadToClinicThreshold { get; set; } = 4;
 
@@ -33,6 +36,9 @@ public class Clinic : BaseEntity
     public string SubdomainSlug { get; set; } = string.Empty;
 
     public string? QrCodeUrl { get; set; }
+
+    /// <summary>UTC time the owner finished (or dismissed) the new-clinic setup wizard; null while setup is pending.</summary>
+    public DateTime? OnboardingCompletedAt { get; set; }
 
     public ClinicStatus Status { get; set; } = ClinicStatus.Active;
 

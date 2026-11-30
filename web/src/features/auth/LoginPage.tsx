@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
@@ -21,7 +21,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
-  const onSubmit = async (event: FormEvent) => {
+  const onSubmit = async (event: SyntheticEvent) => {
     event.preventDefault();
     setError(null);
     setPending(true);
@@ -31,14 +31,14 @@ export function LoginPage() {
         const q = returnTo
           ? `?returnTo=${encodeURIComponent(returnTo)}`
           : "";
-        navigate(`/choose-clinic${q}`, { replace: true });
+        void navigate(`/choose-clinic${q}`, { replace: true });
         return;
       }
       if (result.kind === "find-clinic") {
-        navigate("/find-clinic", { replace: true });
+        void navigate("/find-clinic", { replace: true });
         return;
       }
-      navigate(returnTo ?? result.homePath, { replace: true });
+      void navigate(returnTo ?? result.homePath, { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : t("auth.loginFailed"));
     } finally {
@@ -67,7 +67,7 @@ export function LoginPage() {
             type="text"
             autoComplete="username"
             value={emailOrPhone}
-            onChange={(e) => setEmailOrPhone(e.target.value)}
+            onChange={(e) => { setEmailOrPhone(e.target.value); }}
             className="cq-field"
             required
           />
@@ -78,7 +78,7 @@ export function LoginPage() {
             type="password"
             autoComplete="current-password"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            onChange={(e) => { setPassword(e.target.value); }}
             className="cq-field"
             required
           />

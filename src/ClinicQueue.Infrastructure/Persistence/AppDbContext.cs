@@ -41,6 +41,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<ClinicExportJob> ClinicExportJobs => Set<ClinicExportJob>();
     public DbSet<Rating> Ratings => Set<Rating>();
+    public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -86,6 +87,7 @@ public class AppDbContext : DbContext, IAppDbContext
         ConfigurePrescription(modelBuilder);
         ConfigureClinicExportJob(modelBuilder);
         ConfigureRating(modelBuilder);
+        ConfigurePhoneVerification(modelBuilder);
 
         // Intentionally NO HasQueryFilter for tenant isolation — applied in BaseRepository at execution time.
     }
@@ -123,7 +125,25 @@ public class AppDbContext : DbContext, IAppDbContext
         e.HasKey(x => x.Id);
         e.HasIndex(x => x.EmailOrPhone).IsUnique();
         e.Property(x => x.EmailOrPhone).HasMaxLength(320).IsRequired();
-        e.Property(x => x.PasswordHash).HasMaxLength(500).IsRequired();
+        // Nullable: offline (reception-created) patients have no password until claimed (FR-120/124).
+        e.Property(x => x.PasswordHash).HasMaxLength(500);
+        e.Property(x => x.ClaimTokenHash).HasMaxLength(128);
+        e.Property(x => x.TermsVersion).HasMaxLength(20);
+        e.HasIndex(x => x.ClaimTokenHash);
+    }
+
+    private static void ConfigurePhoneVerification(ModelBuilder modelBuilder)
+    {
+        // Global pre-auth table like users: no ClinicId, no RLS.
+        var e = modelBuilder.Entity<PhoneVerification>();
+        e.ToTable("phone_verifications");
+        e.HasKey(x => x.Id);
+        e.HasIndex(x => new { x.Phone, x.CreatedAt });
+        // Defense in depth: at most one live (unconsumed) code per phone.
+        e.HasIndex(x => x.Phone).IsUnique().HasFilter("\"ConsumedAt\" IS NULL")
+            .HasDatabaseName("UX_phone_verifications_Phone_live");
+        e.Property(x => x.Phone).HasMaxLength(320).IsRequired();
+        e.Property(x => x.CodeHash).HasMaxLength(128).IsRequired();
     }
 
     private static void ConfigureClinic(ModelBuilder modelBuilder)
@@ -137,6 +157,10 @@ public class AppDbContext : DbContext, IAppDbContext
         e.Property(x => x.SubdomainSlug).HasMaxLength(100).IsRequired();
         e.Property(x => x.Timezone).HasMaxLength(100).IsRequired();
         e.Property(x => x.AggregateRating);
+        // Sentinel avoids treating NormalOnly(0) as "unset" when DB default is RequestWithApproval(1).
+        e.Property(x => x.PriorityMode)
+            .HasDefaultValue(PriorityMode.RequestWithApproval)
+            .HasSentinel((PriorityMode)(-1));
     }
 
     private static void ConfigureClinicMembership(ModelBuilder modelBuilder)
@@ -252,9 +276,13 @@ public class AppDbContext : DbContext, IAppDbContext
 
         e.Property(x => x.InstantEntryReason).HasMaxLength(500);
         e.Property(x => x.DepositProofUrl).HasMaxLength(2048);
+        e.Property(x => x.UrgencyRejectReason).HasMaxLength(500);
 
         // Deposit-paid no-shows carried at close (FR-065): confirmed deposits still Booked.
         e.HasIndex(x => new { x.QueueSessionId, x.Method, x.Status });
+
+        // Pending urgency queue for reception (FR-113).
+        e.HasIndex(x => new { x.QueueSessionId, x.UrgencyStatus });
 
         e.HasOne(x => x.QueueSession)
             .WithMany(s => s.Appointments)
@@ -270,10 +298,12 @@ public class AppDbContext : DbContext, IAppDbContext
         e.HasKey(x => x.Id);
         e.HasIndex(x => x.ClinicMembershipId).IsUnique();
         e.HasIndex(x => x.ClinicId);
+        e.Property(x => x.FullName).HasMaxLength(200);
         e.Property(x => x.BloodType).HasMaxLength(20);
         e.Property(x => x.ChronicConditions).HasMaxLength(2000);
         e.Property(x => x.Allergies).HasMaxLength(2000);
         e.Property(x => x.CurrentMedications).HasMaxLength(2000);
+        e.Property(x => x.PinnedNote).HasMaxLength(2000);
         e.HasOne(x => x.ClinicMembership)
             .WithMany()
             .HasForeignKey(x => x.ClinicMembershipId)
@@ -302,16 +332,17 @@ public class AppDbContext : DbContext, IAppDbContext
         var e = modelBuilder.Entity<Prescription>();
         e.ToTable("prescriptions");
         e.HasKey(x => x.Id);
-        e.HasIndex(x => x.VisitId).IsUnique();
+        // Many prescription lines per visit (FR-082): the index stays for FK lookups but is no longer unique.
+        e.HasIndex(x => x.VisitId);
         e.HasIndex(x => x.ClinicId);
         e.Property(x => x.Drug).HasMaxLength(200).IsRequired();
         e.Property(x => x.Dose).HasMaxLength(100).IsRequired();
         e.Property(x => x.Frequency).HasMaxLength(100).IsRequired();
         e.Property(x => x.Duration).HasMaxLength(100).IsRequired();
         e.HasOne(x => x.Visit)
-            .WithOne(v => v.Prescription)
-            .HasForeignKey<Prescription>(x => x.VisitId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .WithMany(v => v.Prescriptions)
+            .HasForeignKey(x => x.VisitId)
+            .OnDelete(DeleteBehavior.Cascade);
         ConfigureRowVersion(e);
     }
 

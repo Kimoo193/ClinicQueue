@@ -6,8 +6,8 @@ import {
   assertNoTimeEstimate,
   loginAs,
   PASSWORD,
-  useArabic,
-  useEnglish,
+  switchToArabic,
+  switchToEnglish,
 } from "./helpers";
 
 /** Count-ahead is a big numeral + caption (may be bilingual). */
@@ -75,7 +75,7 @@ test.describe("S1 · Patient journey", () => {
       .poll(
         async () =>
           Number(
-            (await countAheadLocator(patientPage).innerText().catch(() => `${beforeCount}`)).trim(),
+            (await countAheadLocator(patientPage).innerText().catch(() => String(beforeCount))).trim(),
           ),
         { timeout: 20_000 },
       )
@@ -155,8 +155,8 @@ test.describe("S2 · Reception journey", () => {
       "POST .../mark-absent must be called — missing endpoint is a product bug",
     ).not.toBeNull();
     expect(
-      response!.ok(),
-      `mark-absent HTTP ${response!.status()} — missing/broken backend is a product bug`,
+      response?.ok(),
+      `mark-absent HTTP ${String(response?.status())} — missing/broken backend is a product bug`,
     ).toBeTruthy();
   });
 });
@@ -167,6 +167,12 @@ test.describe("S3 · Urgent injection 2:1", () => {
   }) => {
     await loginAs(page, accounts.reception);
     await expect(page).toHaveURL(/\/reception/);
+
+    // The console shows "Loading queue…" until the queue fetch resolves: wait for real rows
+    // before snapshotting the body text (otherwise this races the loading state).
+    await expect(
+      page.locator(".cq-reception-table tbody tr").first(),
+    ).toBeVisible({ timeout: 20_000 });
 
     const body = await page.locator("body").innerText();
     expect(body.toLowerCase()).toMatch(/urgent|عاجل/);
@@ -284,7 +290,7 @@ test.describe("S6 · Role isolation", () => {
     await expect(page).toHaveURL(/\/forbidden/);
 
     await page.context().clearCookies();
-    await useEnglish(page);
+    await switchToEnglish(page);
     await page.goto("/app/queue");
     await expect(page).toHaveURL(/\/login/);
   });
@@ -313,7 +319,9 @@ test.describe("S7 · Multi-clinic switcher", () => {
       .locator("button.cq-clinic-pick")
       .filter({ hasText: /smile|سمايل/i })
       .click();
-    await page.waitForURL((u) => !u.pathname.includes("login"));
+    // The picker lives at /choose-clinic (not /login): wait until the switch-clinic call has
+    // finished and the app navigated away, otherwise goto() aborts it before the cookie is set.
+    await page.waitForURL((u) => !/login|choose-clinic/.test(u.pathname));
     await page.goto("/reception");
     await expect(page).toHaveURL(/\/forbidden/);
     await assertNoRawClinicUuid(page);
@@ -331,7 +339,7 @@ test.describe("S7 · Multi-clinic switcher", () => {
 
 test.describe("S8 · Onboarding via QR", () => {
   test("/r/ghada shows clinic branding while logged out", async ({ page }) => {
-    await useEnglish(page);
+    await switchToEnglish(page);
     await page.goto("/r/ghada");
     await expect(page.getByText(/ghada|غادة/i).first()).toBeVisible({
       timeout: 15_000,
@@ -347,8 +355,8 @@ test.describe("S8 · Onboarding via QR", () => {
   });
 
   test("register from /r/ghada is not a dead end", async ({ page }) => {
-    await useEnglish(page);
-    const email = `e2e_${Date.now()}@clinic.test`;
+    await switchToEnglish(page);
+    const email = `e2e_${String(Date.now())}@clinic.test`;
     await page.goto("/r/ghada");
 
     const registerLink = page.getByRole("link", {
@@ -367,6 +375,7 @@ test.describe("S8 · Onboarding via QR", () => {
       )
       .first()
       .fill(PASSWORD);
+    await page.locator("#accept-terms").check();
     await page.locator('form button[type="submit"]').click();
 
     await page.waitForURL(
@@ -383,7 +392,7 @@ test.describe("S8 · Onboarding via QR", () => {
 
 test.describe("S9 · Arabic RTL", () => {
   test("dir=rtl and no raw i18n keys on patient queue", async ({ page }) => {
-    await useArabic(page);
+    await switchToArabic(page);
     await page.goto("/login");
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
 

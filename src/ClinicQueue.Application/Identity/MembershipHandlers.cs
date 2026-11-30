@@ -10,7 +10,8 @@ public sealed record InviteReceptionistCommand(
     Guid ClinicId,
     Guid ActorUserId,
     string Email,
-    string Name);
+    string Name,
+    ClinicRole Role = ClinicRole.Receptionist);
 
 public sealed record InviteReceptionistResult(Guid MembershipId, Guid UserId, string Name);
 
@@ -24,7 +25,8 @@ public sealed record ReceptionistMembershipDto(
 public sealed record RevokeReceptionistCommand(
     Guid ClinicId,
     Guid ActorUserId,
-    Guid MembershipId);
+    Guid MembershipId,
+    ClinicRole Role = ClinicRole.Receptionist);
 
 public sealed record InviteReceptionistRequest(string Email, string Name);
 
@@ -48,7 +50,8 @@ public interface IListReceptionistsHandler
 {
     Task<IReadOnlyList<ReceptionistMembershipDto>> HandleAsync(
         Guid clinicId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        ClinicRole role = ClinicRole.Receptionist);
 }
 
 public interface IRevokeReceptionistHandler
@@ -56,7 +59,10 @@ public interface IRevokeReceptionistHandler
     Task HandleAsync(RevokeReceptionistCommand command, CancellationToken cancellationToken = default);
 }
 
-/// <summary>ClinicOwner invite / list / revoke receptionist memberships (FR-015).</summary>
+/// <summary>
+/// ClinicOwner invite / list / revoke staff memberships (FR-015). Defaults to Receptionist; the onboarding
+/// wizard also invites the Doctor through the same handlers (only Receptionist and Doctor are valid).
+/// </summary>
 public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 {
     private readonly IAppDbContext _db;
@@ -77,6 +83,7 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
         InviteReceptionistCommand command,
         CancellationToken cancellationToken = default)
     {
+        StaffRoles.EnsureStaffRole(command.Role);
         var email = command.Email.Trim().ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(command.Name))
         {
@@ -99,18 +106,18 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
             .AnyAsync(
                 m => m.ClinicId == command.ClinicId
                      && m.UserId == user.Id
-                     && m.Role == ClinicRole.Receptionist,
+                     && m.Role == command.Role,
                 cancellationToken);
         if (existing)
         {
-            throw new InvalidOperationException("This user is already a receptionist for the clinic.");
+            throw new InvalidOperationException($"This user is already a {command.Role.ToString().ToLowerInvariant()} for the clinic.");
         }
 
         var membership = new ClinicMembership
         {
             ClinicId = command.ClinicId,
             UserId = user.Id,
-            Role = ClinicRole.Receptionist,
+            Role = command.Role,
             InvitedByUserId = command.ActorUserId,
             Status = MembershipStatus.Active
         };
@@ -119,13 +126,24 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
         _audit.Append(
             command.ClinicId,
             command.ActorUserId,
-            "membership.receptionist.invited",
+            $"membership.{command.Role.ToString().ToLowerInvariant()}.invited",
             nameof(ClinicMembership),
             membership.Id);
 
         await _db.SaveChangesAsync(cancellationToken);
 
         return new InviteReceptionistResult(membership.Id, user.Id, command.Name.Trim());
+    }
+}
+
+public static class StaffRoles
+{
+    public static void EnsureStaffRole(ClinicRole role)
+    {
+        if (role is not (ClinicRole.Receptionist or ClinicRole.Doctor))
+        {
+            throw new InvalidOperationException("Only receptionist and doctor memberships can be managed here.");
+        }
     }
 }
 
@@ -137,10 +155,12 @@ public sealed class ListReceptionistsHandler : IListReceptionistsHandler
 
     public async Task<IReadOnlyList<ReceptionistMembershipDto>> HandleAsync(
         Guid clinicId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        ClinicRole role = ClinicRole.Receptionist)
     {
+        StaffRoles.EnsureStaffRole(role);
         return await _db.ClinicMemberships.AsNoTracking()
-            .Where(m => m.ClinicId == clinicId && m.Role == ClinicRole.Receptionist)
+            .Where(m => m.ClinicId == clinicId && m.Role == role)
             .OrderByDescending(m => m.CreatedAt)
             .Select(m => new ReceptionistMembershipDto(
                 m.Id,
@@ -168,13 +188,14 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
         RevokeReceptionistCommand command,
         CancellationToken cancellationToken = default)
     {
+        StaffRoles.EnsureStaffRole(command.Role);
         var membership = await _db.ClinicMemberships
             .FirstOrDefaultAsync(
                 m => m.Id == command.MembershipId
                      && m.ClinicId == command.ClinicId
-                     && m.Role == ClinicRole.Receptionist,
+                     && m.Role == command.Role,
                 cancellationToken)
-            ?? throw new InvalidOperationException("Receptionist membership not found.");
+            ?? throw new InvalidOperationException("Staff membership not found.");
 
         if (membership.Status == MembershipStatus.Restricted)
         {
@@ -186,7 +207,7 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
         _audit.Append(
             command.ClinicId,
             command.ActorUserId,
-            "membership.receptionist.revoked",
+            $"membership.{command.Role.ToString().ToLowerInvariant()}.revoked",
             nameof(ClinicMembership),
             membership.Id);
 

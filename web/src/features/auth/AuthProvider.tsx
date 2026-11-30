@@ -10,9 +10,14 @@ import {
 } from "react";
 import { useNavigate } from "react-router";
 
+import {
+  clearAllConsultDrafts,
+  purgeLegacyLocalDrafts,
+} from "@/features/doctor-console/draftStorage";
 import { setUnauthorizedHandler } from "@/lib/api";
 
 import {
+  acceptTermsRequest,
   loginRequest,
   logoutRequest,
   meRequest,
@@ -47,9 +52,12 @@ export type AuthContextValue = {
   register: (
     emailOrPhone: string,
     password: string,
-    clinicId?: string,
+    clinicId: string | undefined,
+    acceptTerms: boolean,
   ) => Promise<void>;
   logout: () => Promise<void>;
+  /** Records acceptance of the current Terms / Privacy Policy and lifts the TermsGate. */
+  acceptTerms: () => Promise<void>;
   switchClinic: (clinicId: string) => Promise<string>;
 };
 
@@ -74,7 +82,11 @@ function applyAuthResponse(
 ): void {
   const memberships = data.memberships ?? [];
   setMemberships(memberships);
-  setUser({ userId: data.userId, roles: data.roles });
+  setUser({
+    userId: data.userId,
+    roles: data.roles,
+    termsAcceptanceRequired: data.termsAcceptanceRequired === true,
+  });
 
   if (data.clinicId) {
     const clinicRoles = rolesInClinic(memberships, data.clinicId);
@@ -101,7 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [activeClinic, setActiveClinic] = useState<ActiveClinic | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  useEffect(() => {
+    purgeLegacyLocalDrafts();
+  }, []);
+
   const clearAuth = useCallback(() => {
+    clearAllConsultDrafts();
     setUser(null);
     setMemberships([]);
     setActiveClinic(null);
@@ -109,12 +126,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const handleUnauthorized = useCallback(() => {
     clearAuth();
-    navigate("/login", { replace: true });
+    void navigate("/login", { replace: true });
   }, [clearAuth, navigate]);
 
   useEffect(() => {
     setUnauthorizedHandler(handleUnauthorized);
-    return () => setUnauthorizedHandler(null);
+    return () => { setUnauthorizedHandler(null); };
   }, [handleUnauthorized]);
 
   useEffect(() => {
@@ -187,9 +204,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (
       emailOrPhone: string,
       password: string,
-      clinicId?: string,
+      clinicId: string | undefined,
+      acceptTerms: boolean,
     ): Promise<void> => {
-      await registerRequest(emailOrPhone, password, clinicId);
+      await registerRequest(emailOrPhone, password, clinicId, acceptTerms);
     },
     [],
   );
@@ -199,12 +217,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await logoutRequest();
     } finally {
       clearAuth();
-      navigate("/login", { replace: true });
+      void navigate("/login", { replace: true });
     }
   }, [clearAuth, navigate]);
 
+  const acceptTerms = useCallback(async () => {
+    await acceptTermsRequest();
+    setUser((current) =>
+      current ? { ...current, termsAcceptanceRequired: false } : current,
+    );
+  }, []);
+
   const switchClinic = useCallback(async (clinicId: string) => {
     const data = await switchClinicRequest(clinicId);
+    clearAllConsultDrafts();
     applyAuthResponse(data, setUser, setMemberships, setActiveClinic);
     return homePathForRoles(data.roles);
   }, []);
@@ -218,6 +244,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      acceptTerms,
       switchClinic,
     }),
     [
@@ -228,6 +255,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      acceptTerms,
       switchClinic,
     ],
   );
@@ -235,6 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return createElement(AuthContext.Provider, { value }, children);
 }
 
+// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally colocated with its provider
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {
@@ -244,6 +273,7 @@ export function useAuth(): AuthContextValue {
 }
 
 /** Active clinic from JWT/session only — never from client UUID input. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally colocated with its provider
 export function useActiveClinic(): ActiveClinic {
   const { activeClinic } = useAuth();
   if (!activeClinic) {

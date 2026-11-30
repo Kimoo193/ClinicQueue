@@ -101,8 +101,16 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<DateTime?>("OnboardingCompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("PrimaryColor")
                         .HasColumnType("text");
+
+                    b.Property<int>("PriorityMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
 
                     b.Property<string>("QrCodeUrl")
                         .HasColumnType("text");
@@ -237,6 +245,49 @@ namespace ClinicQueue.Infrastructure.Migrations
                     b.ToTable("dependents", (string)null);
                 });
 
+            modelBuilder.Entity("ClinicQueue.Domain.Identity.PhoneVerification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTime?>("ConsumedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Phone")
+                        .IsUnique()
+                        .HasDatabaseName("UX_phone_verifications_Phone_live")
+                        .HasFilter("\"ConsumedAt\" IS NULL");
+
+                    b.HasIndex("Phone", "CreatedAt");
+
+                    b.ToTable("phone_verifications", (string)null);
+                });
+
             modelBuilder.Entity("ClinicQueue.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -324,8 +375,18 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ClaimTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ClaimTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("EmailOrPhone")
                         .IsRequired()
@@ -335,6 +396,9 @@ namespace ClinicQueue.Infrastructure.Migrations
                     b.Property<int>("FailedLoginAttempts")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("HasAppAccess")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("IsSuperAdmin")
                         .HasColumnType("boolean");
 
@@ -342,14 +406,22 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
-                        .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClaimTokenHash");
 
                     b.HasIndex("EmailOrPhone")
                         .IsUnique();
@@ -385,6 +457,17 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CurrentMedications")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateOnly?>("DateOfBirth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FullName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PinnedNote")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
@@ -455,8 +538,7 @@ namespace ClinicQueue.Infrastructure.Migrations
 
                     b.HasIndex("ClinicId");
 
-                    b.HasIndex("VisitId")
-                        .IsUnique();
+                    b.HasIndex("VisitId");
 
                     b.ToTable("prescriptions", (string)null);
                 });
@@ -722,6 +804,22 @@ namespace ClinicQueue.Infrastructure.Migrations
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("UrgencyDecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UrgencyDecidedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UrgencyRejectReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("UrgencyRequested")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("UrgencyStatus")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("QueueSessionId", "RealNumber")
@@ -730,6 +828,8 @@ namespace ClinicQueue.Infrastructure.Migrations
 
                     b.HasIndex("QueueSessionId", "TemporaryNumber")
                         .IsUnique();
+
+                    b.HasIndex("QueueSessionId", "UrgencyStatus");
 
                     b.HasIndex("ClinicId", "QueueSessionId", "DependentId")
                         .IsUnique()
@@ -903,9 +1003,9 @@ namespace ClinicQueue.Infrastructure.Migrations
             modelBuilder.Entity("ClinicQueue.Domain.Medical.Prescription", b =>
                 {
                     b.HasOne("ClinicQueue.Domain.Medical.Visit", "Visit")
-                        .WithOne("Prescription")
-                        .HasForeignKey("ClinicQueue.Domain.Medical.Prescription", "VisitId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .WithMany("Prescriptions")
+                        .HasForeignKey("VisitId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Visit");
@@ -969,7 +1069,7 @@ namespace ClinicQueue.Infrastructure.Migrations
 
             modelBuilder.Entity("ClinicQueue.Domain.Medical.Visit", b =>
                 {
-                    b.Navigation("Prescription");
+                    b.Navigation("Prescriptions");
                 });
 
             modelBuilder.Entity("ClinicQueue.Domain.Queue.QueueSession", b =>

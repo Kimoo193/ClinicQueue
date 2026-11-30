@@ -31,15 +31,16 @@ export function ChooseClinicPage() {
   useEffect(() => {
     if (isLoading || !user) return;
     if (uniqueClinics.length === 0) {
-      navigate("/find-clinic", { replace: true });
+      void navigate("/find-clinic", { replace: true });
       return;
     }
-    if (uniqueClinics.length === 1 && !activeClinic) {
-      const only = uniqueClinics[0]!;
+    const only = uniqueClinics[0];
+    if (uniqueClinics.length === 1 && !activeClinic && only) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync "switching" flag must flip before the async clinic switch starts; moving it would change what renders
       setPending(true);
       void switchClinic(only.clinicId)
         .then((homePath) => {
-          navigate(returnTo ?? homePath, { replace: true });
+          void navigate(returnTo ?? homePath, { replace: true });
         })
         .catch((err: unknown) => {
           setError(
@@ -79,9 +80,9 @@ export function ChooseClinicPage() {
     setError(null);
     setPending(true);
     try {
-      const homePath = await switchClinic(clinicId);
+      await switchClinic(clinicId);
       const roles = rolesInClinic(memberships, clinicId);
-      navigate(returnTo ?? homePathForRoles(roles) ?? homePath, {
+      void navigate(returnTo ?? homePathForRoles(roles), {
         replace: true,
       });
     } catch (err) {

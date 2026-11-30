@@ -90,7 +90,7 @@ export function ClinicEntryPage() {
     try {
       await joinClinicAsPatient(clinic.clinicId);
       const homePath = await switchClinic(clinic.clinicId);
-      navigate(homePath || homePathForRoles(["Patient"]), { replace: true });
+      void navigate(homePath || homePathForRoles(["Patient"]), { replace: true });
     } catch (err) {
       setJoinError(
         err instanceof Error ? err.message : t("auth.joinClinicFailed"),

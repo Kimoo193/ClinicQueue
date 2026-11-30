@@ -4,7 +4,7 @@ import {
   useId,
   useRef,
   useState,
-  type FormEvent,
+  type SyntheticEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -95,7 +95,7 @@ export function AdminConsolePage() {
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const suspendMutation = useMutation({
@@ -105,7 +105,7 @@ export function AdminConsolePage() {
       setSuspendTarget(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const subscriptionMutation = useMutation({
@@ -122,7 +122,7 @@ export function AdminConsolePage() {
       setActionError(null);
       await invalidate();
     },
-    onError: (error: Error) => setActionError(error.message),
+    onError: (error: Error) => { setActionError(error.message); },
   });
 
   const exportMutation = useMutation({
@@ -159,7 +159,7 @@ export function AdminConsolePage() {
     },
   });
 
-  const onSaveSubscription = (e: FormEvent) => {
+  const onSaveSubscription = (e: SyntheticEvent) => {
     e.preventDefault();
     if (!selected) {
       return;
@@ -237,7 +237,7 @@ export function AdminConsolePage() {
             <input
               type="date"
               value={analyticsFrom}
-              onChange={(e) => setAnalyticsFrom(e.target.value)}
+              onChange={(e) => { setAnalyticsFrom(e.target.value); }}
               className="cq-field"
             />
           </label>
@@ -246,7 +246,7 @@ export function AdminConsolePage() {
             <input
               type="date"
               value={analyticsTo}
-              onChange={(e) => setAnalyticsTo(e.target.value)}
+              onChange={(e) => { setAnalyticsTo(e.target.value); }}
               className="cq-field"
             />
           </label>
@@ -266,7 +266,7 @@ export function AdminConsolePage() {
           </p>
         ) : analyticsQuery.isError ? (
           <p className="cq-alert" role="alert">
-            {(analyticsQuery.error as Error).message}
+            {(analyticsQuery.error).message}
           </p>
         ) : analyticsQuery.data ? (
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -311,7 +311,7 @@ export function AdminConsolePage() {
             type="button"
             size="sm"
             variant={statusFilter === "" ? "default" : "outline"}
-            onClick={() => setStatusFilter("")}
+            onClick={() => { setStatusFilter(""); }}
           >
             {t("admin.filterAll")}
           </Button>
@@ -319,7 +319,7 @@ export function AdminConsolePage() {
             type="button"
             size="sm"
             variant={statusFilter === "Active" ? "default" : "outline"}
-            onClick={() => setStatusFilter("Active")}
+            onClick={() => { setStatusFilter("Active"); }}
           >
             {t("admin.filterActive")}
           </Button>
@@ -327,7 +327,7 @@ export function AdminConsolePage() {
             type="button"
             size="sm"
             variant={statusFilter === "Suspended" ? "default" : "outline"}
-            onClick={() => setStatusFilter("Suspended")}
+            onClick={() => { setStatusFilter("Suspended"); }}
           >
             {t("admin.filterSuspended")}
           </Button>
@@ -348,7 +348,7 @@ export function AdminConsolePage() {
           <p className="text-sm text-muted-foreground">{t("admin.loading")}</p>
         ) : clinicsQuery.isError ? (
           <p className="cq-alert" role="alert">
-            {(clinicsQuery.error as Error).message}
+            {(clinicsQuery.error).message}
           </p>
         ) : (clinicsQuery.data?.items.length ?? 0) === 0 ? (
           <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted-foreground">
@@ -356,13 +356,13 @@ export function AdminConsolePage() {
           </p>
         ) : (
           <ul className="cq-list-plain">
-            {clinicsQuery.data!.items.map((clinic) => (
+            {clinicsQuery.data?.items.map((clinic) => (
               <li key={clinic.clinicId} className="flex flex-col gap-3 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <button
                     type="button"
                     className="rounded-md text-start focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none"
-                    onClick={() => selectClinic(clinic)}
+                    onClick={() => { selectClinic(clinic); }}
                   >
                     <p className="font-medium">{clinic.name}</p>
                     <p className="mt-1 text-sm">
@@ -397,7 +397,7 @@ export function AdminConsolePage() {
                         type="button"
                         size="sm"
                         disabled={activateMutation.isPending}
-                        onClick={() => activateMutation.mutate(clinic.clinicId)}
+                        onClick={() => { activateMutation.mutate(clinic.clinicId); }}
                       >
                         {t("admin.activate")}
                       </Button>
@@ -407,7 +407,7 @@ export function AdminConsolePage() {
                         size="sm"
                         variant="outline"
                         disabled={suspendMutation.isPending}
-                        onClick={() => setSuspendTarget(clinic)}
+                        onClick={() => { setSuspendTarget(clinic); }}
                       >
                         {t("admin.suspend")}
                       </Button>
@@ -416,7 +416,7 @@ export function AdminConsolePage() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => selectClinic(clinic)}
+                      onClick={() => { selectClinic(clinic); }}
                     >
                       {t("admin.manageSubscription")}
                     </Button>
@@ -433,7 +433,7 @@ export function AdminConsolePage() {
                       size="sm"
                       variant="outline"
                       disabled={exportMutation.isPending}
-                      onClick={() => exportMutation.mutate(clinic)}
+                      onClick={() => { exportMutation.mutate(clinic); }}
                     >
                       {exportMutation.isPending
                         ? t("admin.exporting")
@@ -456,7 +456,7 @@ export function AdminConsolePage() {
             <span>{t("admin.planName")}</span>
             <input
               value={planName}
-              onChange={(e) => setPlanName(e.target.value)}
+              onChange={(e) => { setPlanName(e.target.value); }}
               className="cq-field"
               required
             />
@@ -466,7 +466,7 @@ export function AdminConsolePage() {
             <input
               type="date"
               value={renewalDate}
-              onChange={(e) => setRenewalDate(e.target.value)}
+              onChange={(e) => { setRenewalDate(e.target.value); }}
               className="cq-field"
               required
             />
@@ -496,7 +496,7 @@ export function AdminConsolePage() {
             aria-modal="true"
             aria-labelledby="admin-handoff-title"
             className="cq-confirm-panel"
-            onClick={(event) => event.stopPropagation()}
+            onClick={(event) => { event.stopPropagation(); }}
           >
             <h2
               id="admin-handoff-title"
@@ -581,8 +581,8 @@ export function AdminConsolePage() {
           cancelLabel={t("admin.confirmCancel")}
           busy={suspendMutation.isPending}
           destructive
-          onCancel={() => setSuspendTarget(null)}
-          onConfirm={() => suspendMutation.mutate(suspendTarget.clinicId)}
+          onCancel={() => { setSuspendTarget(null); }}
+          onConfirm={() => { suspendMutation.mutate(suspendTarget.clinicId); }}
         />
       ) : null}
     </section>
@@ -642,7 +642,7 @@ function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         className="cq-confirm-panel"
-        onClick={(event) => event.stopPropagation()}
+        onClick={(event) => { event.stopPropagation(); }}
       >
         <h2 id={titleId} className="text-lg font-semibold text-foreground">
           {title}

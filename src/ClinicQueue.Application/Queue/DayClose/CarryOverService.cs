@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Identity.Patients;
 using ClinicQueue.Application.Queue.Notifications;
 using ClinicQueue.Domain.Notifications;
 using ClinicQueue.Domain.Queue;
@@ -27,10 +28,11 @@ public interface ICarryOverService
     /// <paramref name="closingSessionAppointments"/> is the closing session's non-terminal set,
     /// used to derive the stable prior-day rank so batch and per-appointment carries agree.
     /// </summary>
-    CarryOverOutcome CarryOver(
+    Task<CarryOverOutcome> CarryOverAsync(
         Appointment source,
         QueueSession nextSession,
-        IReadOnlyList<Appointment> closingSessionAppointments);
+        IReadOnlyList<Appointment> closingSessionAppointments,
+        CancellationToken cancellationToken = default);
 }
 
 public sealed class CarryOverService : ICarryOverService
@@ -63,10 +65,11 @@ public sealed class CarryOverService : ICarryOverService
         return session;
     }
 
-    public CarryOverOutcome CarryOver(
+    public async Task<CarryOverOutcome> CarryOverAsync(
         Appointment source,
         QueueSession nextSession,
-        IReadOnlyList<Appointment> closingSessionAppointments)
+        IReadOnlyList<Appointment> closingSessionAppointments,
+        CancellationToken cancellationToken = default)
     {
         if (source.Status is AppointmentStatus.Completed
             or AppointmentStatus.Cancelled
@@ -88,6 +91,11 @@ public sealed class CarryOverService : ICarryOverService
             Type = source.Type,
             Method = source.Method,
             PossibleUrgentFlag = source.PossibleUrgentFlag,
+            UrgencyRequested = source.UrgencyRequested,
+            UrgencyStatus = source.UrgencyStatus,
+            UrgencyDecidedBy = source.UrgencyDecidedBy,
+            UrgencyDecidedAt = source.UrgencyDecidedAt,
+            UrgencyRejectReason = source.UrgencyRejectReason,
             TemporaryNumber = position,
             Status = AppointmentStatus.Booked
         };
@@ -95,20 +103,24 @@ public sealed class CarryOverService : ICarryOverService
 
         source.Status = AppointmentStatus.CarriedOver;
 
-        _db.OutboxNotifications.Add(new OutboxNotification
+        if (await AppAccessNotificationGate.RecipientHasAppAccessAsync(
+                _db, source.BookedByUserId, cancellationToken))
         {
-            ClinicId = source.ClinicId,
-            RecipientUserId = source.BookedByUserId,
-            Type = NotificationType.CarryOver,
-            PayloadJson = JsonSerializer.Serialize(new
+            _db.OutboxNotifications.Add(new OutboxNotification
             {
-                previousAppointmentId = source.Id,
-                appointmentId = carried.Id,
-                operatingDate = nextSession.OperatingDate.ToString("yyyy-MM-dd"),
-                nextDayPosition = position
-            }, QueueNotificationRules.CamelCaseJson),
-            Status = OutboxNotificationStatus.Pending
-        });
+                ClinicId = source.ClinicId,
+                RecipientUserId = source.BookedByUserId,
+                Type = NotificationType.CarryOver,
+                PayloadJson = JsonSerializer.Serialize(new
+                {
+                    previousAppointmentId = source.Id,
+                    appointmentId = carried.Id,
+                    operatingDate = nextSession.OperatingDate.ToString("yyyy-MM-dd"),
+                    nextDayPosition = position
+                }, QueueNotificationRules.CamelCaseJson),
+                Status = OutboxNotificationStatus.Pending
+            });
+        }
 
         return new CarryOverOutcome(carried.Id, position);
     }

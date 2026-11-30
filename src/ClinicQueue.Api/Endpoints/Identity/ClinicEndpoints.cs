@@ -39,6 +39,11 @@ public static class ClinicEndpoints
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("UpdateClinicBranding");
 
+        group.MapGet("/clinics/{clinicId:guid}/booking-policy", GetBookingPolicyAsync)
+            .RequireAuthorization()
+            .WithName("GetClinicBookingPolicy")
+            .WithSummary("Priority mode for booking UI (patient and staff)");
+
         group.MapGet("/clinics/{clinicId:guid}/settings", GetSettingsAsync)
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("GetClinicSettings");
@@ -46,6 +51,11 @@ public static class ClinicEndpoints
         group.MapPatch("/clinics/{clinicId:guid}/settings", UpdateSettingsAsync)
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("UpdateClinicSettings");
+
+        group.MapPost("/clinics/{clinicId:guid}/onboarding/complete", CompleteOnboardingAsync)
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("CompleteClinicOnboarding")
+            .WithSummary("Mark the new-clinic setup wizard as finished (idempotent)");
 
         group.MapGet("/clinics/{clinicId:guid}/qr-code", GetQrCodeAsync)
             .RequireAuthorization(Policies.ClinicOwner)
@@ -92,7 +102,8 @@ public static class ClinicEndpoints
             clinic.SubdomainSlug,
             clinic.LogoUrl,
             clinic.PrimaryColor,
-            clinic.SecondaryColor));
+            clinic.SecondaryColor,
+            clinic.PriorityMode.ToString()));
     }
 
     // WHY PrivilegedDbContext (BYPASSRLS): clinic sign-up is anonymous — there is no authenticated
@@ -122,7 +133,9 @@ public static class ClinicEndpoints
             user = new User
             {
                 EmailOrPhone = email,
-                PasswordHash = passwordHasher.Hash(request.AdminPassword)
+                PasswordHash = passwordHasher.Hash(request.AdminPassword),
+                TermsAcceptedAt = DateTime.UtcNow,
+                TermsVersion = request.TermsVersion
             };
             privileged.Users.Add(user);
         }
@@ -189,6 +202,7 @@ public static class ClinicEndpoints
         return Results.Ok(new
         {
             clinicId,
+            profile = new { clinic.Name, clinic.Specialty },
             branding = new { clinic.LogoUrl, clinic.PrimaryColor, clinic.SecondaryColor }
         });
     }
@@ -220,6 +234,8 @@ public static class ClinicEndpoints
             return Results.NotFound();
         }
 
+        if (request.Name is not null) clinic.Name = request.Name.Trim();
+        if (request.Specialty is not null) clinic.Specialty = request.Specialty.Trim();
         if (request.LogoUrl is not null) clinic.LogoUrl = request.LogoUrl;
         if (request.PrimaryColor is not null) clinic.PrimaryColor = request.PrimaryColor;
         if (request.SecondaryColor is not null) clinic.SecondaryColor = request.SecondaryColor;
@@ -236,6 +252,7 @@ public static class ClinicEndpoints
         return Results.Ok(new
         {
             clinicId,
+            profile = new { clinic.Name, clinic.Specialty },
             branding = new { clinic.LogoUrl, clinic.PrimaryColor, clinic.SecondaryColor }
         });
     }
@@ -264,6 +281,7 @@ public static class ClinicEndpoints
             clinicId,
             name = clinic.Name,
             subdomainSlug = clinic.SubdomainSlug,
+            onboardingCompletedAt = clinic.OnboardingCompletedAt,
             settings = new
             {
                 clinic.UrgentRatio,
@@ -271,9 +289,32 @@ public static class ClinicEndpoints
                 clinic.AutoAbsenceTimeoutMinutes,
                 clinic.RepeatedAbsenceThreshold,
                 clinic.WorkingHoursJson,
-                clinic.Timezone
+                clinic.Timezone,
+                priorityMode = clinic.PriorityMode.ToString()
             }
         });
+    }
+
+    private static async Task<IResult> GetBookingPolicyAsync(
+        Guid clinicId,
+        HttpContext httpContext,
+        AppDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var tenantCheck = EnsureJwtClinic(httpContext, clinicId);
+        if (tenantCheck is not null)
+        {
+            return tenantCheck;
+        }
+
+        var clinic = await db.Clinics.AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == clinicId, cancellationToken);
+        if (clinic is null)
+        {
+            return Results.NotFound();
+        }
+
+        return Results.Ok(new { clinicId, priorityMode = clinic.PriorityMode.ToString() });
     }
 
     private static async Task<IResult> UpdateSettingsAsync(
@@ -309,6 +350,11 @@ public static class ClinicEndpoints
         if (request.RepeatedAbsenceThreshold.HasValue) clinic.RepeatedAbsenceThreshold = request.RepeatedAbsenceThreshold.Value;
         if (request.WorkingHoursJson is not null) clinic.WorkingHoursJson = request.WorkingHoursJson;
         if (request.Timezone is not null) clinic.Timezone = request.Timezone;
+        if (request.PriorityMode is not null
+            && Enum.TryParse<PriorityMode>(request.PriorityMode, ignoreCase: true, out var mode))
+        {
+            clinic.PriorityMode = mode;
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         await audit.WriteAsync(
@@ -329,9 +375,45 @@ public static class ClinicEndpoints
                 clinic.AutoAbsenceTimeoutMinutes,
                 clinic.RepeatedAbsenceThreshold,
                 clinic.WorkingHoursJson,
-                clinic.Timezone
+                clinic.Timezone,
+                priorityMode = clinic.PriorityMode.ToString()
             }
         });
+    }
+
+    private static async Task<IResult> CompleteOnboardingAsync(
+        Guid clinicId,
+        HttpContext httpContext,
+        AppDbContext db,
+        IAuditService audit,
+        CancellationToken cancellationToken)
+    {
+        var tenantCheck = EnsureJwtClinic(httpContext, clinicId);
+        if (tenantCheck is not null)
+        {
+            return tenantCheck;
+        }
+
+        var clinic = await db.Clinics.FirstOrDefaultAsync(c => c.Id == clinicId, cancellationToken);
+        if (clinic is null)
+        {
+            return Results.NotFound();
+        }
+
+        if (clinic.OnboardingCompletedAt is null)
+        {
+            clinic.OnboardingCompletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            await audit.WriteAsync(
+                clinicId,
+                GetUserId(httpContext),
+                "clinic.onboarding.completed",
+                nameof(Clinic),
+                clinicId,
+                cancellationToken: cancellationToken);
+        }
+
+        return Results.Ok(new { clinicId, onboardingCompletedAt = clinic.OnboardingCompletedAt });
     }
 
     private static async Task<IResult> GetQrCodeAsync(

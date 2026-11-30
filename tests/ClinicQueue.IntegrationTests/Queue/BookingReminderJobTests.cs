@@ -34,10 +34,16 @@ public sealed class BookingReminderJobTests(Infrastructure.PostgresFixture fixtu
 
     private async Task<(Guid ClinicId, Guid AppointmentId, Guid PatientUserId)> SeedBookedAppointmentAsync(
         AppDbContext db,
-        DateOnly operatingDate)
+        DateOnly operatingDate,
+        bool hasAppAccess = true)
     {
         var clinicId = Guid.NewGuid();
-        var patient = new User { EmailOrPhone = $"br-{Guid.NewGuid():N}@test.local", PasswordHash = "x" };
+        var patient = new User
+        {
+            EmailOrPhone = $"br-{Guid.NewGuid():N}@test.local",
+            PasswordHash = "x",
+            HasAppAccess = hasAppAccess
+        };
         db.Users.Add(patient);
         db.Clinics.Add(new Clinic
         {
@@ -120,5 +126,24 @@ public sealed class BookingReminderJobTests(Infrastructure.PostgresFixture fixtu
             .Where(n => n.ClinicId == clinicId && n.Type == NotificationType.BookingReminder)
             .ToListAsync();
         reminders.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Does_not_enqueue_reminder_for_offline_patient_without_app_access()
+    {
+        await using var db = CreateContext();
+        await db.Database.MigrateAsync();
+
+        var utcMorning = LocalToUtc(hour: 8);
+        var operatingDate = ClinicClock.Today(Timezone, utcMorning);
+        var (clinicId, _, _) = await SeedBookedAppointmentAsync(db, operatingDate, hasAppAccess: false);
+
+        var job = new BookingReminderJob(db, NullLogger<BookingReminderJob>.Instance);
+        await job.ProcessAsync(utcNow: utcMorning);
+
+        var reminders = await db.OutboxNotifications
+            .Where(n => n.ClinicId == clinicId && n.Type == NotificationType.BookingReminder)
+            .ToListAsync();
+        reminders.Should().BeEmpty("FR-123: offline patients must never get undeliverable outbox rows");
     }
 }

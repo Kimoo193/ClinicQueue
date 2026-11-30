@@ -17,13 +17,13 @@ export const accounts = {
 } as const;
 
 /** Force English UI before any navigation (app defaults to Arabic). */
-export async function useEnglish(page: Page): Promise<void> {
+export async function switchToEnglish(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("i18nextLng", "en");
   });
 }
 
-export async function useArabic(page: Page): Promise<void> {
+export async function switchToArabic(page: Page): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("i18nextLng", "ar");
   });
@@ -32,6 +32,15 @@ export async function useArabic(page: Page): Promise<void> {
 async function fillLoginForm(page: Page, email: string): Promise<void> {
   const user = page.locator('input[autocomplete="username"]');
   const pass = page.locator('input[autocomplete="current-password"]');
+  // A dev-server module fetch can be aborted by the host (net::ERR_NETWORK_CHANGED), leaving a
+  // blank document. That is environmental, not a product signal: reload once and re-check.
+  const shown = await user
+    .waitFor({ state: "visible", timeout: 10_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!shown) {
+    await page.reload();
+  }
   await expect(user).toBeVisible({ timeout: 20_000 });
 
   for (let attempt = 1; attempt <= 5; attempt++) {
@@ -54,9 +63,9 @@ export async function loginAs(
   options?: { expectChooseClinic?: boolean; arabic?: boolean },
 ): Promise<void> {
   if (options?.arabic) {
-    await useArabic(page);
+    await switchToArabic(page);
   } else {
-    await useEnglish(page);
+    await switchToEnglish(page);
   }
   await page.goto("/login");
   // Ensure English even if detector lagged: toggle when dir is still rtl.

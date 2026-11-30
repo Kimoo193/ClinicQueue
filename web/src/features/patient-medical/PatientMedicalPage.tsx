@@ -29,7 +29,7 @@ export function PatientMedicalPage() {
 
   const profileQuery = useQuery({
     queryKey: ["patient-profile", membershipId],
-    queryFn: () => getPatientProfile(membershipId!),
+    queryFn: () => getPatientProfile(membershipId ?? ""),
     enabled: Boolean(membershipId),
   });
 
@@ -43,13 +43,13 @@ export function PatientMedicalPage() {
   const emptyValue = t("patientMedical.notRecorded");
 
   const clinicsError = clinicsQuery.isError
-    ? (clinicsQuery.error as Error).message
+    ? (clinicsQuery.error).message
     : null;
   const profileError = profileQuery.isError
-    ? (profileQuery.error as Error).message
+    ? (profileQuery.error).message
     : null;
   const visitsError = visitsQuery.isError
-    ? (visitsQuery.error as Error).message
+    ? (visitsQuery.error).message
     : null;
   const loadError = clinicsError ?? profileError ?? visitsError;
 
@@ -82,6 +82,11 @@ export function PatientMedicalPage() {
           <div className="flex flex-col gap-3">
             <div className="cq-allergy-panel" role="status">
               <p className="cq-allergy-panel__title">
+                {profile?.allergies?.trim() ? (
+                  <span aria-hidden className="me-1">
+                    ⚠️
+                  </span>
+                ) : null}
                 {t("patientMedical.allergies")}
               </p>
               <p className="mt-1 text-sm font-medium text-destructive">
@@ -133,23 +138,20 @@ export function PatientMedicalPage() {
               <li key={visit.visitId} className="cq-timeline__item">
                 <p className="text-sm font-semibold text-foreground">
                   {new Date(visit.date).toLocaleDateString()}
-                </p>
-                <p className="mt-1 text-sm">
-                  <span className="text-muted-foreground">
-                    {t("patientMedical.diagnosis")}:{" "}
-                  </span>
-                  {visit.diagnosis}
-                </p>
-                {visit.notes ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    <span className="font-medium text-foreground">
-                      {t("patientMedical.notes")}:{" "}
+                  {visit.clinicName ? (
+                    <span className="ms-2 font-normal text-muted-foreground">
+                      · {visit.clinicName}
                     </span>
-                    {visit.notes}
+                  ) : null}
+                </p>
+                {visit.prescriptions.length === 0 ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {t("patientMedical.noPrescription")}
                   </p>
                 ) : null}
-                {visit.prescription ? (
+                {visit.prescriptions.map((prescription) => (
                   <article
+                    key={prescription.prescriptionId}
                     className="cq-rx-card mt-3"
                     aria-label={t("patientMedical.prescriptionTitle")}
                   >
@@ -159,23 +161,23 @@ export function PatientMedicalPage() {
                     <dl className="cq-rx-card__grid">
                       <div className="cq-rx-card__field">
                         <dt>{t("patientMedical.drug")}</dt>
-                        <dd>{visit.prescription.drug}</dd>
+                        <dd>{prescription.drug}</dd>
                       </div>
                       <div className="cq-rx-card__field">
                         <dt>{t("patientMedical.dose")}</dt>
-                        <dd>{visit.prescription.dose}</dd>
+                        <dd>{prescription.dose || "—"}</dd>
                       </div>
                       <div className="cq-rx-card__field">
                         <dt>{t("patientMedical.frequency")}</dt>
-                        <dd>{visit.prescription.frequency}</dd>
+                        <dd>{prescription.frequency || "—"}</dd>
                       </div>
                       <div className="cq-rx-card__field">
                         <dt>{t("patientMedical.duration")}</dt>
-                        <dd>{visit.prescription.duration}</dd>
+                        <dd>{prescription.duration || "—"}</dd>
                       </div>
                     </dl>
                   </article>
-                ) : null}
+                ))}
               </li>
             ))}
           </ol>

@@ -32,12 +32,18 @@ OpenAPI document + Scalar UI: Development, or Production when `OpenApi:EnableUi=
 | POST | `/auth/switch-clinic` | Authenticated (re-issues a token scoped to another clinic the user is a member of) |
 | POST | `/auth/logout` | Authenticated |
 | POST | `/clinics` | Anonymous (creates clinic + admin) |
+| GET | `/clinics/by-slug/{slug}` | Anonymous — public branding + `priorityMode` for QR entry |
 | GET | `/clinics/{clinicId}/branding` | ClinicOwner |
 | PATCH | `/clinics/{clinicId}/branding` | ClinicOwner |
-| GET | `/clinics/{clinicId}/settings` | ClinicOwner |
-| PATCH | `/clinics/{clinicId}/settings` | ClinicOwner |
+| GET | `/clinics/{clinicId}/settings` | ClinicOwner (includes `priorityMode`) |
+| PATCH | `/clinics/{clinicId}/settings` | ClinicOwner (may patch `priorityMode`) |
+| GET | `/clinics/{clinicId}/booking-policy` | Authenticated (JWT clinic) — `{ priorityMode }` for patient/staff UI |
 | GET | `/clinics/{clinicId}/qr-code` | ClinicOwner |
 | GET | `/patients/me/clinics` | Patient |
+| POST | `/patients` | Receptionist — offline patient (name+phone, `HasAppAccess=false`) |
+| GET | `/patients/search?q=` | Receptionist — search by name/phone in clinic |
+| POST | `/patients/{membershipId}/activate-access` | Receptionist — claim token for offline account |
+| POST | `/auth/claim` | Anonymous + rate limit — claim offline account with token + password |
 | POST | `/clinics/{clinicId}/memberships/receptionists` | Owner staff mgmt |
 | GET | `/clinics/{clinicId}/memberships/receptionists` | Owner staff mgmt |
 | DELETE | `/clinics/{clinicId}/memberships/receptionists/{membershipId}` | Owner staff mgmt |
@@ -51,13 +57,15 @@ OpenAPI document + Scalar UI: Development, or Production when `OpenApi:EnableUi=
 | POST | `/appointments/on-behalf` |
 | POST | `/appointments/{id}/cancel` |
 | PATCH | `/appointments/{id}/type` |
+| POST | `/appointments/{id}/urgency/approve` | Receptionist + Sensitive rate limit |
+| POST | `/appointments/{id}/urgency/reject` | Receptionist + Sensitive rate limit (optional `{ reason }`) |
 | GET | `/patients/me/appointments` |
 | POST | `/patients/me/dependents` |
 | GET | `/patients/me/dependents` |
 | POST | `/appointments/{id}/confirm-arrival` |
 | POST | `/appointments/{id}/call-next` |
 | POST | `/appointments/instant-entry` |
-| GET | `/appointments/today` |
+| GET | `/appointments/today` | Receptionist — includes `urgencyRequested`, `urgencyStatus`, `urgencyRejectReason` |
 | POST | `/patients/{membershipId}/restrict-booking` |
 | GET | `/queue-sessions/today` |
 | POST | `/queue-sessions/{id}/pause` |
@@ -75,9 +83,11 @@ OpenAPI document + Scalar UI: Development, or Production when `OpenApi:EnableUi=
 | GET | `/appointments/{id}/visit` |
 | PATCH | `/visits/{id}` |
 | POST | `/visits/{id}/prescription` |
-| GET | `/patients/me/clinics/{clinicId}/visits` |
+| GET | `/patients/me/clinics/{clinicId}/visits` | Patient — **no** diagnosis/notes/pinned (FR-126–128) |
 | GET | `/patients/{membershipId}/profile` |
 | PATCH | `/patients/{membershipId}/profile` |
+| GET | `/appointments/{id}/consultation` | Doctor — consultation context + draft |
+| PUT | `/appointments/{id}/consultation` | Doctor — optional save (FR-129–135) |
 
 ## Notifications
 

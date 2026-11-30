@@ -312,6 +312,65 @@ trigger a clinic export and confirm it contains only that clinic's data.
 
 ---
 
+## Phase 14: Addendum-01 — Priority Modes, Offline Patients, Medical Privacy, Consultation UX
+
+**Purpose**: Implement `spec-addendum-01.md` (FR-110 → FR-136), which supersedes the
+corresponding parts of the base spec.
+
+### Per-clinic PriorityMode (FR-110 → FR-117)
+
+- [X] T087 Add `Clinic.PriorityMode` (default `RequestWithApproval`) + `UrgencyRequested`/`UrgencyStatus` on Appointment, with migration `AddPriorityModeAndUrgencyWorkflow` (FR-110, FR-112)
+- [X] T088 Enforce mode server-side: `NormalOnly` rejects patient request and reception urgent assign, `ReceptionOnly` rejects patient request — 400, never silent (FR-111, FR-115)
+- [X] T089 Reception approve/reject urgency endpoints, audit-logged, patient notified only if `HasAppAccess` in `src/ClinicQueue.Application/Queue/Booking/UrgencyDecisionHandlers.cs` (FR-113, FR-114)
+- [X] T090 Only Approved/reception-assigned urgent joins 2:1 injection; mid-session mode change keeps existing Approved (FR-116, FR-117) — `PriorityModeTests`
+- [X] T091 [P] Web: owner PriorityMode setting, patient urgency request only in `RequestWithApproval`, reception pending-urgency actions
+
+### Offline patients (FR-120 → FR-125)
+
+- [X] T092 Reception create (name + phone) and search by name/phone, duplicate phone → 409, in `src/ClinicQueue.Application/Identity/Patients/` (FR-120, FR-121, FR-125)
+- [X] T093 Activate access → in-clinic claim token → `POST /auth/claim` sets password and enables app access (FR-122, FR-124)
+- [X] T094 Never enqueue outbox rows for `HasAppAccess=false` on every patient path, incl. `BookingReminderJob` (FR-123)
+- [X] T095 [P] Web: reception offline-patient create/search/activate in `web/src/features/reception-console/`
+
+### Patient medical privacy (FR-126 → FR-128)
+
+- [X] T096 Patient DTOs omit diagnosis, clinical notes and pinned notes at the DTO boundary (FR-126, FR-127)
+- [X] T097 Release gate: `PatientResponsePrivacyTests` asserts no patient-role response carries those fields (FR-128)
+
+### Doctor consultation screen (FR-129 → FR-136)
+
+- [X] T098 Consultation screen: all fields optional, single free-text record, Save separate from Call next, autosaved drafts, history drawer, allergy alert only when present, pause away from Next (FR-129, FR-130, FR-132 → FR-136)
+- [X] T099 Doctor-only pinned note on `PatientProfile` (`PUT /appointments/{id}/pinned-note`), collapsed card on the consultation screen (FR-131)
+- [X] T100 Receptionist and Doctor share queue read/call-next/pause routes; Patient denied — `QueueConsoleRolePolicyTests`
+
+**Checkpoint**: Addendum-01 complete; FR-128 gate green alongside tenant isolation.
+
+---
+
+## Phase 15: Launch Readiness (first clinic go-live)
+
+- [X] T111 **Security blocker (high):** a clinic must not activate/claim an offline identity that also belongs to another clinic (cross-tenant account takeover via `activate-access`)
+- [X] T112 **Security blocker (medium):** consultation drafts must not persist in `localStorage`; user-scoped `sessionStorage`, purged on sign-out and clinic switch (keeps FR-133)
+- [X] T101 Add web lint, typecheck, unit tests and Playwright E2E to CI (`.github/workflows/ci.yml` runs only `dotnet test`)
+- [X] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
+- [X] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
+- [X] T113 Fix `npm audit` vulnerabilities in web dependencies
+- [X] T114 Phone OTP self-activation for offline patients (decided 2026-11-29: build now) — fixes the multi-clinic dead end left by T111; SMS provider still to be chosen
+- [X] T104 Privacy Policy + Terms (health data) shown and accepted at registration
+- [X] T105 Exception tracking (Sentry, optional via DSN) for API and web, with PHI redaction (exception text, breadcrumbs, tracing off)
+- [X] T106 New-clinic onboarding wizard: profile + branding, working hours + queue rules, invite staff, QR + share link (decided 2026-11-29)
+- [X] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
+- [ ] T116 **Go-live blocker:** invited staff (receptionist/doctor) get a random password and there is no set-password / reset flow, so real staff cannot log in (demo accounts work only because the seeder sets passwords)
+- [ ] T117 Choose and wire a real SMS provider for phone OTP (Twilio or a local Egyptian provider); until then OTP returns 503 in Production. Send SMS via the outbox/background job, not inside the request (removes latency + timing difference)
+- [ ] T118 Working hours are stored (`Clinic.WorkingHoursJson`) but nothing enforces them in booking — decide if MVP needs enforcement
+- [ ] T119 Clinic logo is a URL field only — add upload (or accept URL-only for MVP)
+- [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step (note: `render.yaml` currently sets `Database__ApplyMigrationsOnStartup=true` in Production — must be turned off, golden rule #8), no demo seed, uptime alert active
+- [X] T108 Call next auto-completes the patient currently Inside (decided 2026-11-29) — fixes E2E S1
+- [X] T109 Fix E2E S3 (also fails on master): test reads the reception page before the queue finishes loading — wait for the queue table, then assert the Urgent row
+- [X] T110 Fix E2E S4 (also fails on master): patient view never shows `.cq-queue-status[data-state="paused"]` after the doctor pauses; S7 is flaky depending on prior test state
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase dependencies
@@ -323,6 +382,8 @@ trigger a clinic export and confirm it contains only that clinic's data.
     scenarios are validated once US2's `confirm-arrival` (T036–T038) exists.
   - US3–US10 depend only on Foundational and are otherwise independent of each other.
 - **Polish (Phase 13)**: depends on all targeted stories being complete.
+- **Addendum-01 (Phase 14)**: extends US1–US3/US8; depends on Phases 3–5 and 10.
+- **Launch Readiness (Phase 15)**: depends on Phases 13–14.
 
 ### Story-level notes
 

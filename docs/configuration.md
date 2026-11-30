@@ -25,6 +25,24 @@ Keys below are read by the running API or Compose. Verify against `appsettings.j
 | `Database:ApplyMigrationsOnStartup` | Dev auto-migrate | `false` by default; only applied when Development **and** true |
 | `Cors:AllowedOrigins` | Browser origins | Empty array → deny cross-origin; Compose can set index `0` from env |
 | `OpenApi:EnableUi` | Force OpenAPI UI | Production maps OpenAPI/Scalar only if Dev **or** this is `true` |
+| `Sentry:Dsn` | Optional Sentry error tracking (`Sentry__Dsn`) | Unset/empty → Sentry is not initialised at all. Never commit a DSN |
+| `Sentry:Environment` | Sentry environment tag (`Sentry__Environment`) | Defaults to `ASPNETCORE_ENVIRONMENT` |
+
+Sentry privacy (health data): `SendDefaultPii=false`, request bodies are never captured, tracing and profiling are hard-disabled (not configurable; the diagnostic-source/EF/Npgsql span integration is off). `BeforeSend` and `BeforeSendTransaction` scrubbers remove request URL/query/headers/cookies/data/env and user data, **redact every exception message** (Npgsql/EF messages can embed values), and clear message, extra and non-basic contexts. All breadcrumbs are dropped. Events carry only exception type/stack, route, method and an opaque `clinic_id` tag. Release comes from the assembly informational version.
+
+### SMS / phone verification (T114)
+
+Offline patients (created by reception, `HasAppAccess=false`) self-activate at `/activate` with a 6-digit SMS code (`POST /api/v1/auth/phone-verification/request` then `/complete`).
+
+| Key | Purpose | Notes |
+|-----|---------|-------|
+| `Sms:Provider` | Real SMS provider name (`Sms__Provider`) | Empty = `LoggingSmsSender` (no real SMS). **TODO(product owner):** only the logging sender exists; choose Twilio or a local Egyptian provider and implement `ISmsSender` + a case in `DependencyInjection.AddSmsSender`. Until then any non-empty value fails fast at startup |
+| `Sms:CodePepper` | Secret HMAC key (min 32 chars) used to hash codes (`Sms__CodePepper`) | Required outside Development. Generate with `openssl rand -base64 48`; never commit. Rotating it invalidates outstanding codes (they expire in 10 min anyway) |
+
+Behaviour: codes are stored only as HMAC-SHA256(pepper, phone:code), valid 10 minutes, 5 attempts then burned, one active code per phone, throttled to 1 per 60 s and 5 per hour per phone (plus the auth rate-limit policy). The request endpoint always returns an identical 202 for known, unknown and throttled phones.
+
+- **Development:** with no provider, `LoggingSmsSender` writes the message (including the code) to the API log, and the pepper falls back to a value derived from `Jwt:SigningKey`.
+- **Production without a provider:** the code is never logged and the request/complete endpoints return `503` ProblemDetails "SMS verification is not available" (also when `Sms:CodePepper` is missing).
 
 Environment variable form uses `__` nesting, e.g. `ConnectionStrings__Default`, `Jwt__SigningKey` (as in Compose).
 
@@ -39,6 +57,8 @@ Environment variable form uses `__` nesting, e.g. `ConnectionStrings__Default`, 
 | `JWT_SIGNING_KEY` | `Jwt__SigningKey` |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web Push |
 | `CORS_ALLOWED_ORIGIN` | Optional single origin (`Cors__AllowedOrigins__0`) |
+| `Sentry__Dsn` / `Sentry__Environment` | Optional API error tracking (commented out by default) |
+| `Sms__Provider` / `Sms__CodePepper` | Optional SMS phone verification (commented out by default; see above) |
 | `CLINICQUEUE_ALERT_WEBHOOK` | Optional health-monitor alerts |
 | `CLINICQUEUE_BACKUP_PASSPHRASE_FILE` / `CLINICQUEUE_BACKUP_OFFSITE` | Backup overlay |
 
@@ -75,3 +95,5 @@ and even then superusers/`BYPASSRLS` roles skip it). Three roles separate these 
 - Vite proxy targets are hardcoded in `web/vite.config.ts` (`localhost:8080`).
 - UI clinic id may be stored in browser localStorage by the shell (not an auth boundary — JWT `clinic_id` is).
 - Optional `web/.env` is unused for API base URL when using the Vite proxy (same-origin `/api`).
+
+- `VITE_SENTRY_DSN` — optional, **build-time**. When unset the web app does not initialise Sentry (and does not add its error boundary). When set: no session replay, no tracing, all `dataCollection` categories (user info, cookies, headers, bodies, URL query params) disabled, `beforeSend` strips `user` and request query/cookies/headers/data, and `beforeSend` also redacts exception messages, and `beforeBreadcrumb` drops all breadcrumbs. Note `@sentry/react` v11 has no `sendDefaultPii` option; `dataCollection` replaces it.

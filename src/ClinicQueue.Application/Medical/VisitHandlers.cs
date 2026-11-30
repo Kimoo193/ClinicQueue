@@ -62,7 +62,7 @@ public interface IGetVisitHandler
 
 public interface IListPatientVisitsHandler
 {
-    Task<IReadOnlyList<PatientVisitHistoryDto>> HandleAsync(
+    Task<IReadOnlyList<PatientVisitDto>> HandleAsync(
         ListPatientVisitsQuery query,
         CancellationToken cancellationToken = default);
 }
@@ -128,7 +128,7 @@ public sealed class CreateVisitHandler : ICreateVisitHandler
             JsonSerializer.Serialize(new { appointmentId = appointment.Id }, QueueNotificationRules.CamelCaseJson));
 
         await _db.SaveChangesAsync(cancellationToken);
-        return VisitMapping.Map(visit, null);
+        return VisitMapping.Map(visit);
     }
 }
 
@@ -148,7 +148,7 @@ public sealed class UpdateVisitHandler : IUpdateVisitHandler
         CancellationToken cancellationToken = default)
     {
         var visit = await _db.Visits
-            .Include(v => v.Prescription)
+            .Include(v => v.Prescriptions)
             .FirstOrDefaultAsync(
                 v => v.Id == command.VisitId && v.ClinicId == command.ClinicId,
                 cancellationToken)
@@ -171,7 +171,7 @@ public sealed class UpdateVisitHandler : IUpdateVisitHandler
             null);
 
         await _db.SaveChangesAsync(cancellationToken);
-        return VisitMapping.Map(visit, visit.Prescription);
+        return VisitMapping.Map(visit);
     }
 }
 
@@ -193,7 +193,7 @@ public sealed class GetVisitHandler : IGetVisitHandler
         MedicalAccessPolicy.EnsureCanRead(command.ActorRole);
 
         var visit = await _db.Visits.AsNoTracking()
-            .Include(v => v.Prescription)
+            .Include(v => v.Prescriptions)
             .FirstOrDefaultAsync(
                 v => v.AppointmentId == command.AppointmentId && v.ClinicId == command.ClinicId,
                 cancellationToken)
@@ -213,7 +213,7 @@ public sealed class GetVisitHandler : IGetVisitHandler
             }, QueueNotificationRules.CamelCaseJson));
         await _db.SaveChangesAsync(cancellationToken);
 
-        return VisitMapping.Map(visit, visit.Prescription);
+        return VisitMapping.Map(visit);
     }
 }
 
@@ -229,7 +229,7 @@ public sealed class ListPatientVisitsHandler : IListPatientVisitsHandler
         _audit = audit;
     }
 
-    public async Task<IReadOnlyList<PatientVisitHistoryDto>> HandleAsync(
+    public async Task<IReadOnlyList<PatientVisitDto>> HandleAsync(
         ListPatientVisitsQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -242,11 +242,16 @@ public sealed class ListPatientVisitsHandler : IListPatientVisitsHandler
 
         if (membershipIds.Count == 0)
         {
-            return Array.Empty<PatientVisitHistoryDto>();
+            return Array.Empty<PatientVisitDto>();
         }
 
+        var clinicName = await _db.Clinics.AsNoTracking()
+            .Where(c => c.Id == query.ClinicId)
+            .Select(c => c.Name)
+            .FirstOrDefaultAsync(cancellationToken) ?? string.Empty;
+
         var visits = await _db.Visits.AsNoTracking()
-            .Include(v => v.Prescription)
+            .Include(v => v.Prescriptions)
             .Where(v => v.ClinicId == query.ClinicId
                         && membershipIds.Contains(v.Appointment.PatientMembershipId!.Value))
             .OrderByDescending(v => v.CreatedAt)
@@ -272,19 +277,11 @@ public sealed class ListPatientVisitsHandler : IListPatientVisitsHandler
             await _db.SaveChangesAsync(cancellationToken);
         }
 
-        return visits.Select(v => new PatientVisitHistoryDto(
+        return visits.Select(v => new PatientVisitDto(
             v.Id,
             v.CreatedAt,
-            v.Diagnosis,
-            v.Notes,
-            v.Prescription is null
-                ? null
-                : new PrescriptionResponse(
-                    v.Prescription.Id,
-                    v.Prescription.Drug,
-                    v.Prescription.Dose,
-                    v.Prescription.Frequency,
-                    v.Prescription.Duration))).ToList();
+            clinicName,
+            VisitMapping.MapPrescriptions(v.Prescriptions))).ToList();
     }
 }
 
@@ -304,7 +301,7 @@ public sealed class IssuePrescriptionHandler : IIssuePrescriptionHandler
         CancellationToken cancellationToken = default)
     {
         var visit = await _db.Visits
-            .Include(v => v.Prescription)
+            .Include(v => v.Prescriptions)
             .FirstOrDefaultAsync(
                 v => v.Id == command.VisitId && v.ClinicId == command.ClinicId,
                 cancellationToken)
@@ -314,11 +311,6 @@ public sealed class IssuePrescriptionHandler : IIssuePrescriptionHandler
             command.ActorRole,
             command.ActorUserId,
             visit.TreatingDoctorUserId);
-
-        if (visit.Prescription is not null)
-        {
-            throw new InvalidOperationException("A prescription already exists for this visit.");
-        }
 
         var prescription = new Prescription
         {
@@ -352,19 +344,20 @@ public sealed class IssuePrescriptionHandler : IIssuePrescriptionHandler
 
 internal static class VisitMapping
 {
-    public static VisitResponse Map(Visit visit, Prescription? prescription) =>
+    public static VisitResponse Map(Visit visit) =>
         new(
             visit.Id,
             visit.AppointmentId,
             visit.TreatingDoctorUserId,
             visit.Diagnosis,
             visit.Notes,
-            prescription is null
-                ? null
-                : new PrescriptionResponse(
-                    prescription.Id,
-                    prescription.Drug,
-                    prescription.Dose,
-                    prescription.Frequency,
-                    prescription.Duration));
+            MapPrescriptions(visit.Prescriptions));
+
+    public static IReadOnlyList<PrescriptionResponse> MapPrescriptions(
+        IEnumerable<Prescription> prescriptions) =>
+        prescriptions
+            .OrderBy(p => p.CreatedAt)
+            .ThenBy(p => p.Id)
+            .Select(p => new PrescriptionResponse(p.Id, p.Drug, p.Dose, p.Frequency, p.Duration))
+            .ToList();
 }

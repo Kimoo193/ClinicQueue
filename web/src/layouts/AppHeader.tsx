@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { Link, NavLink, useNavigate } from "react-router";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/AuthProvider";
@@ -40,7 +40,7 @@ export function AppHeader({ navRoles }: AppHeaderProps) {
       return;
     }
     const homePath = await switchClinic(clinicId);
-    navigate(homePath, { replace: true });
+    void navigate(homePath, { replace: true });
   };
 
   return (
@@ -50,9 +50,19 @@ export function AppHeader({ navRoles }: AppHeaderProps) {
           {t("app.name")}
         </Link>
         <p className="text-sm text-muted-foreground">
-          {activeClinic
-            ? t("app.activeClinic", { name: activeClinic.name })
-            : t("app.tagline")}
+          {activeClinic ? (
+            // Clinic names often mix Arabic + English in one string (e.g. seed data:
+            // "عيادة د. غادة كامل / Dr. Ghada Kamel Clinic"). <bdi> isolates that run's
+            // bidi state from the surrounding UI direction so it can't get reordered when
+            // the page flips RTL/LTR — the standard element for exactly this case.
+            <Trans
+              i18nKey="app.activeClinic"
+              values={{ name: activeClinic.name }}
+              components={{ bdi: <bdi /> }}
+            />
+          ) : (
+            t("app.tagline")
+          )}
         </p>
       </div>
 

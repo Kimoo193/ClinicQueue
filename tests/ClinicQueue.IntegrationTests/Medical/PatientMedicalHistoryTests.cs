@@ -88,7 +88,8 @@ public sealed class PatientMedicalHistoryTests(Infrastructure.PostgresFixture fi
         initial.BloodType.Should().BeNull();
 
         var updated = await update.HandleAsync(new UpdatePatientProfileCommand(
-            clinicId, membershipId, patientId, "O+", "Asthma", "Penicillin", "Ventolin"));
+            clinicId, membershipId, patientId, "Sara Ahmed", new DateOnly(1992, 3, 4),
+            "O+", "Asthma", "Penicillin", "Ventolin"));
         updated.BloodType.Should().Be("O+");
         updated.Allergies.Should().Be("Penicillin");
 
@@ -97,7 +98,7 @@ public sealed class PatientMedicalHistoryTests(Infrastructure.PostgresFixture fi
         doctorRead.BloodType.Should().Be("O+");
 
         var doctorUpdate = async () => await update.HandleAsync(new UpdatePatientProfileCommand(
-            clinicId, membershipId, doctorId, "AB-", null, null, null));
+            clinicId, membershipId, doctorId, null, null, "AB-", null, null, null));
         await doctorUpdate.Should().ThrowAsync<MedicalAccessException>();
 
         // A different patient may not read this profile.
@@ -158,9 +159,12 @@ public sealed class PatientMedicalHistoryTests(Infrastructure.PostgresFixture fi
 
         var history = await listHandler.HandleAsync(new ListPatientVisitsQuery(clinicId, patientId));
         history.Should().ContainSingle();
-        history[0].Diagnosis.Should().Be("Seasonal flu");
-        history[0].Prescription.Should().NotBeNull();
-        history[0].Prescription!.Drug.Should().Be("Paracetamol");
+        // FR-126/127: the patient-facing DTO exposes only date + prescriptions — never diagnosis/notes.
+        history[0].Date.Should().NotBe(default);
+        history[0].Prescriptions.Should().ContainSingle();
+        history[0].Prescriptions[0].Drug.Should().Be("Paracetamol");
+        typeof(PatientVisitDto).GetProperty("Diagnosis").Should().BeNull();
+        typeof(PatientVisitDto).GetProperty("Notes").Should().BeNull();
 
         // A patient with no visits at this clinic gets an empty list, not an error.
         var otherHistory = await listHandler.HandleAsync(new ListPatientVisitsQuery(clinicId, otherPatientId));

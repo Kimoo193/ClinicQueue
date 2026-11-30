@@ -33,3 +33,13 @@ services:
         sync: false
       - key: Vapid__PrivateKey
         sync: false
+      # Optional error tracking; leave unset to disable.
+      - key: Sentry__Dsn
+        sync: false
+      - key: Sentry__Environment
+        sync: false
+      # Optional SMS phone verification (T114); without a provider the endpoints return 503 in Production.
+      - key: Sms__Provider
+        sync: false
+      - key: Sms__CodePepper
+        sync: false

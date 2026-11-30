@@ -61,7 +61,7 @@ public sealed class CarryOverHandler : ICarryOverHandler
             session.OperatingDate.AddDays(1),
             cancellationToken);
 
-        var outcome = _carryOver.CarryOver(source, nextSession, closing);
+        var outcome = await _carryOver.CarryOverAsync(source, nextSession, closing, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
 
         return new CarryOverResponse(

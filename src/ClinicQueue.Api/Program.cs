@@ -6,9 +6,10 @@ using ClinicQueue.Api.Endpoints.Medical;
 using ClinicQueue.Api.Endpoints.Notifications;
 using ClinicQueue.Api.Endpoints.Platform;
 using ClinicQueue.Api.Endpoints.Queue;
+using ClinicQueue.Api.Endpoints.Reporting;
 using ClinicQueue.Api.Hubs;
 using ClinicQueue.Api.Middleware;
-using ClinicQueue.Api.Endpoints.Reporting;
+using ClinicQueue.Api.Observability;
 using ClinicQueue.Application.Identity;
 using ClinicQueue.Application.Identity.Auth;
 using ClinicQueue.Application.Identity.Clinics;
@@ -28,6 +29,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Optional error tracking: no-op unless Sentry:Dsn is configured. Events are PHI-scrubbed.
+builder.AddClinicQueueSentry();
 
 // Secrets (connection strings, JWT signing key, VAPID keys) come from environment /
 // Docker secrets in Production (see docker/.env.example) and from user-secrets in
@@ -83,6 +87,8 @@ builder.Services.AddValidatorsFromAssemblyContaining<RegisterDependentRequestVal
 builder.Services.AddValidatorsFromAssemblyContaining<UpdateSubscriptionRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<SubmitRatingRequestValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<InviteReceptionistRequestValidator>();
+// Endpoint-local validators (e.g. claim account, offline patient) live in the Api assembly.
+builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 var connectionString = builder.Configuration.GetConnectionString("Default") ?? string.Empty;
 var redisConnection = builder.Configuration.GetConnectionString("Redis") ?? string.Empty;
@@ -116,6 +122,10 @@ app.UseStaticFiles();
 app.UseCors(CorsExtensions.DefaultPolicy);
 app.UseRateLimiter();
 app.UseAuthentication();
+if (builder.Configuration.IsSentryEnabled())
+{
+    app.UseClinicQueueSentryTenantTag();
+}
 app.UseMiddleware<CsrfMiddleware>();
 app.UseAuthorization();
 
@@ -150,6 +160,7 @@ v1.MapGet("/status", () => Results.Ok(new
 v1.MapAuthEndpoints();
 v1.MapClinicEndpoints();
 v1.MapMembershipEndpoints();
+v1.MapOfflinePatientEndpoints();
 v1.MapClinicSearchEndpoints();
 v1.MapBookingEndpoints();
 v1.MapArrivalEndpoints();

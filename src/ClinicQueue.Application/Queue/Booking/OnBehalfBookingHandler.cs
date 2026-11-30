@@ -1,4 +1,5 @@
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Queue.Numbering;
 using ClinicQueue.Domain.Identity;
 using ClinicQueue.Domain.Queue;
 using Microsoft.EntityFrameworkCore;
@@ -20,7 +21,7 @@ public interface IOnBehalfBookingHandler
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Receptionist books on behalf of a patient (FR-043); may set Normal/Urgent.</summary>
+/// <summary>Receptionist books on behalf of a patient (FR-043); may set Normal/Urgent per PriorityMode.</summary>
 public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
 {
     private readonly ICreateAppointmentHandler _create;
@@ -63,9 +64,15 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
 
         if (command.Type == AppointmentType.Urgent)
         {
+            var clinic = await _db.Clinics.AsNoTracking()
+                .FirstAsync(c => c.Id == command.ClinicId, cancellationToken);
             var appointment = await _db.Appointments
                 .FirstAsync(a => a.Id == created.AppointmentId, cancellationToken);
-            appointment.Type = AppointmentType.Urgent;
+            UrgencyWorkflow.ApplyReceptionUrgentAssignment(
+                appointment,
+                command.ReceptionistUserId,
+                DateTime.UtcNow,
+                clinic.PriorityMode);
             await _db.SaveChangesAsync(cancellationToken);
         }
 
@@ -76,6 +83,7 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
 public sealed record SetAppointmentTypeCommand(
     Guid AppointmentId,
     Guid ClinicId,
+    Guid ActorUserId,
     AppointmentType Type);
 
 public sealed record SetAppointmentTypeResult(Guid AppointmentId, AppointmentType Type);
@@ -87,7 +95,7 @@ public interface ISetAppointmentTypeHandler
         CancellationToken cancellationToken = default);
 }
 
-/// <summary>Receptionist/Doctor sets Normal/Urgent (FR-023, FR-041) — patients cannot.</summary>
+/// <summary>Receptionist/Doctor sets Normal/Urgent (FR-023, FR-111) — patients cannot.</summary>
 public sealed class SetAppointmentTypeHandler : ISetAppointmentTypeHandler
 {
     private readonly IAppDbContext _db;
@@ -121,7 +129,22 @@ public sealed class SetAppointmentTypeHandler : ISetAppointmentTypeHandler
                 "Cannot change type after a real number has been assigned.");
         }
 
-        appointment.Type = command.Type;
+        var clinic = await _db.Clinics.AsNoTracking()
+            .FirstAsync(c => c.Id == command.ClinicId, cancellationToken);
+
+        if (command.Type == AppointmentType.Urgent)
+        {
+            UrgencyWorkflow.ApplyReceptionUrgentAssignment(
+                appointment,
+                command.ActorUserId,
+                DateTime.UtcNow,
+                clinic.PriorityMode);
+        }
+        else
+        {
+            UrgencyWorkflow.ClearReceptionUrgent(appointment);
+        }
+
         await _db.SaveChangesAsync(cancellationToken);
         return new SetAppointmentTypeResult(appointment.Id, appointment.Type);
     }

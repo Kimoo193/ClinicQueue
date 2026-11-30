@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Identity.Patients;
 using ClinicQueue.Domain.Notifications;
 using ClinicQueue.Domain.Queue;
 using Microsoft.EntityFrameworkCore;
@@ -107,10 +108,14 @@ public sealed class BookingReminderJob
             }
         }
 
+        // FR-123: offline (reception-created) patients cannot receive app notifications.
+        var reachable = await AppAccessNotificationGate.FilterRecipientsWithAppAccessAsync(
+            _db, booked.Select(a => a.BookedByUserId), cancellationToken);
+
         var added = 0;
         foreach (var appointment in booked)
         {
-            if (remindedIds.Contains(appointment.Id))
+            if (remindedIds.Contains(appointment.Id) || !reachable.Contains(appointment.BookedByUserId))
             {
                 continue;
             }

@@ -1,3 +1,4 @@
+import { asString } from "../../lib/coerce";
 export type ClinicSettings = {
   urgentRatio: number;
   headToClinicThreshold: number;
@@ -5,6 +6,7 @@ export type ClinicSettings = {
   repeatedAbsenceThreshold: number;
   workingHoursJson: string | null;
   timezone: string;
+  priorityMode: "NormalOnly" | "RequestWithApproval" | "ReceptionOnly";
 };
 
 export type ClinicBranding = {
@@ -17,11 +19,19 @@ export type ClinicSettingsResponse = {
   clinicId: string;
   name: string;
   subdomainSlug: string;
+  /** Null while the owner's setup wizard is unfinished. */
+  onboardingCompletedAt: string | null;
   settings: ClinicSettings;
+};
+
+export type ClinicProfile = {
+  name: string;
+  specialty: string;
 };
 
 export type ClinicBrandingResponse = {
   clinicId: string;
+  profile: ClinicProfile;
   branding: ClinicBranding;
 };
 
@@ -77,7 +87,11 @@ function mapSettings(raw: Record<string, unknown>): ClinicSettings {
       (raw.workingHoursJson as string | null | undefined) ??
       (raw.WorkingHoursJson as string | null | undefined) ??
       null,
-    timezone: String(raw.timezone ?? raw.Timezone ?? "Africa/Cairo"),
+    timezone: asString(raw.timezone ?? raw.Timezone, "Africa/Cairo"),
+    priorityMode: asString(
+      raw.priorityMode ?? raw.PriorityMode,
+      "RequestWithApproval",
+    ) as ClinicSettings["priorityMode"],
   };
 }
 
@@ -111,9 +125,11 @@ export async function getClinicSettings(
     unknown
   >;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
-    name: String(body.name ?? body.Name ?? ""),
-    subdomainSlug: String(body.subdomainSlug ?? body.SubdomainSlug ?? ""),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
+    name: asString(body.name ?? body.Name, ""),
+    subdomainSlug: asString(body.subdomainSlug ?? body.SubdomainSlug, ""),
+    onboardingCompletedAt:
+      (body.onboardingCompletedAt as string | null | undefined) ?? null,
     settings: mapSettings(settingsRaw),
   };
 }
@@ -127,6 +143,7 @@ export async function patchClinicSettings(
     repeatedAbsenceThreshold: number;
     workingHoursJson: string | null;
     timezone: string;
+    priorityMode: string;
   }>,
 ): Promise<ClinicSettings> {
   const response = await fetch(`/api/v1/clinics/${clinicId}/settings`, {
@@ -156,8 +173,16 @@ export async function getClinicBranding(
     string,
     unknown
   >;
+  const profileRaw = (body.profile ?? body.Profile ?? {}) as Record<
+    string,
+    unknown
+  >;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
+    profile: {
+      name: asString(profileRaw.name ?? profileRaw.Name, ""),
+      specialty: asString(profileRaw.specialty ?? profileRaw.Specialty, ""),
+    },
     branding: mapBranding(brandingRaw),
   };
 }
@@ -168,6 +193,8 @@ export async function patchClinicBranding(
     logoUrl: string | null;
     primaryColor: string | null;
     secondaryColor: string | null;
+    name: string;
+    specialty: string;
   }>,
 ): Promise<ClinicBranding> {
   const response = await fetch(`/api/v1/clinics/${clinicId}/branding`, {
@@ -192,11 +219,27 @@ export async function getClinicQr(clinicId: string): Promise<ClinicQrResponse> {
   if (!response.ok) throw new Error(await parseError(response));
   const body = (await response.json()) as Record<string, unknown>;
   return {
-    clinicId: String(body.clinicId ?? body.ClinicId ?? clinicId),
-    subdomainSlug: String(body.subdomainSlug ?? body.SubdomainSlug ?? ""),
+    clinicId: asString(body.clinicId ?? body.ClinicId, clinicId),
+    subdomainSlug: asString(body.subdomainSlug ?? body.SubdomainSlug, ""),
     qrCodeUrl:
       (body.qrCodeUrl as string | null | undefined) ??
       (body.QrCodeUrl as string | null | undefined) ??
       null,
+  };
+}
+
+/** Marks the owner's setup wizard as finished (idempotent). */
+export async function completeClinicOnboarding(
+  clinicId: string,
+): Promise<{ onboardingCompletedAt: string | null }> {
+  const response = await fetch(
+    `/api/v1/clinics/${clinicId}/onboarding/complete`,
+    { method: "POST", credentials: "include", headers: jsonHeaders() },
+  );
+  if (!response.ok) throw new Error(await parseError(response));
+  const body = (await response.json()) as Record<string, unknown>;
+  return {
+    onboardingCompletedAt:
+      (body.onboardingCompletedAt as string | null | undefined) ?? null,
   };
 }

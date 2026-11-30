@@ -18,7 +18,10 @@ public enum NotificationType
     CarryOver = 4,
     SubscriptionExpiring = 5,
     /// <summary>Morning-of booking-day reminder requesting confirmation (FR-048).</summary>
-    BookingReminder = 6
+    BookingReminder = 6,
+
+    /// <summary>Urgency request approved or rejected by reception (FR-113, FR-114).</summary>
+    UrgencyDecision = 7
 }
 
 public class OutboxNotification : ClinicScopedEntity

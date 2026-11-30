@@ -2,10 +2,11 @@
   "app": {
     "name": "ClinicQueue",
     "tagline": "Smart clinic queue management",
-    "activeClinic": "Clinic: {{name}}"
+    "activeClinic": "Clinic: <bdi>{{name}}</bdi>"
   },
   "status": {
-    "ready": "Web app is ready"
+    "ready": "Web app is ready",
+    "unexpectedError": "Something went wrong. Please reload the page."
   },
   "language": {
     "ar": "العربية",
@@ -81,7 +82,15 @@
       "Doctor": "Doctor",
       "ClinicOwner": "Clinic owner",
       "SuperAdmin": "Platform admin"
-    }
+    },
+    "acceptTermsPrefix": "I agree to the",
+    "termsLink": "Terms of Service",
+    "privacyLink": "Privacy Policy",
+    "acceptTermsAnd": "and",
+    "acceptTermsNewTab": "(opens in a new tab)",
+    "acceptTermsRequired": "You must accept the Terms of Service and Privacy Policy to create an account.",
+    "offlineRecordExists": "This phone number already has a record created by a clinic.",
+    "offlineRecordVerifyLink": "Verify your phone to activate your account"
   },
   "patientQueue": {
     "title": "Your place in line",
@@ -120,7 +129,9 @@
     "offline": "Reconnecting…",
     "type": {
       "normal": "Normal",
-      "urgent": "Urgent"
+      "urgent": "Urgent",
+      "normalFull": "Visit priority: Normal",
+      "urgentFull": "Visit priority: Urgent"
     },
     "instruction": {
       "waitHome": "Wait at home",
@@ -152,9 +163,27 @@
     "markAbsent": "Mark absent",
     "markUrgent": "Mark urgent",
     "markNormal": "Mark normal",
+    "urgencyPending": "Urgency pending",
+    "approveUrgency": "Approve urgent",
+    "rejectUrgency": "Reject request",
     "flaggedUrgent": "possible urgent",
     "instantBadge": "instant entry",
     "onBehalf": "Book on behalf",
+    "offlineTitle": "New patient (name + phone)",
+    "offlineHint": "For patients without the app. Creates a clinic record with no login — inform them verbally.",
+    "offlineName": "Full name",
+    "offlinePhone": "Phone",
+    "offlineCreate": "Create patient",
+    "offlineCreating": "Creating…",
+    "searchTitle": "Find patient",
+    "searchLabel": "Name or phone",
+    "searchPlaceholder": "Search this clinic…",
+    "search": "Search",
+    "searching": "Searching…",
+    "noAppBadge": "No app — inform verbally",
+    "usePatient": "Use for booking",
+    "activateAccess": "Activate app access",
+    "claimCodeReady": "Give this claim code to the patient: {{code}}",
     "patientRef": "Patient membership ID",
     "membershipGuidPlaceholder": "membership-guid",
     "type": "Appointment type",
@@ -282,6 +311,7 @@
     "bookForDependent": "A registered family member",
     "bookFor": "Family member",
     "selectDependent": "Select a family member",
+    "activeBookingWarning": "You already have an upcoming booking (see below). Booking again will create a second visit for the same day.",
     "typeLegend": "Visit type",
     "typeNormal": "Normal",
     "typeUrgent": "Possibly urgent",
@@ -406,6 +436,44 @@
       "Absent": "Absent",
       "Cancelled": "Cancelled",
       "CarriedOver": "Carried over"
+    },
+    "consultation": {
+      "waiting": "Waiting:",
+      "emptyRoom": "No patient in the room right now",
+      "emptyRoomHint": "Pick the next patient from the waiting list below.",
+      "unknownPatient": "Patient",
+      "numberLabel": "No. {{number}}",
+      "age": "{{age}} yrs",
+      "allergy": "Allergy: {{value}}",
+      "lastVisit": "Last visit",
+      "noHistory": "No previous visits",
+      "allVisits": "All visits ({{count}})",
+      "allVisitsTitle": "All visits",
+      "visitsCount": "{{count}} visits",
+      "closeHistory": "Close",
+      "record": "Record",
+      "optional": "Optional",
+      "saved": "Saved",
+      "autosaving": "Not saved yet",
+      "notePlaceholder": "Write anything you want to remember",
+      "prescription": "Prescription / treatment",
+      "rxReview": "Review later",
+      "rxLinePlaceholder": "Drug name and dose",
+      "rxAdd": "Add drug / prescription",
+      "rxAddMore": "Add another",
+      "removeLine": "Remove line",
+      "save": "Save",
+      "next": "Next",
+      "waitingList": "Waiting list",
+      "pinnedTitle": "Pinned note",
+      "pinnedPrivate": "Only you can see this",
+      "pinnedAdd": "Add pinned note",
+      "pinnedEdit": "Edit",
+      "pinnedShow": "Show",
+      "pinnedHide": "Hide",
+      "pinnedPlaceholder": "A reminder that appears every time this patient's file opens",
+      "pinnedSave": "Save note",
+      "pinnedCancel": "Cancel"
     }
   },
   "admin": {
@@ -475,6 +543,11 @@
     "autoAbsenceTimeout": "Auto-absence timeout (minutes)",
     "repeatedAbsenceThreshold": "Repeated-absence warning after (absences)",
     "timezone": "Clinic timezone (IANA)",
+    "priorityMode": "Priority mode",
+    "priorityModeHint": "How urgency is requested: patient request with approval (default), reception-only, or no urgent queue.",
+    "priorityModeRequestWithApproval": "Patient may request — reception approves",
+    "priorityModeReceptionOnly": "Reception assigns urgent only",
+    "priorityModeNormalOnly": "No urgent queue (arrival order only)",
     "saveSettings": "Save queue rules",
     "settingsSaved": "Queue rules saved.",
     "brandingTitle": "Patient branding",
@@ -489,11 +562,15 @@
     "qrHint": "Print or share this link at reception. Patients open it to register into this clinic.",
     "openQr": "Open QR image",
     "qrLinkOnly": "No QR image stored yet — share the join link above.",
-    "qrUnavailable": "Join link is not available for this clinic."
+    "qrUnavailable": "Join link is not available for this clinic.",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied",
+    "shareLink": "Share",
+    "printLink": "Print"
   },
   "ownerReports": {
     "title": "Clinic reports & staff",
-    "subtitle": "Volume, absence, peak hours, deposit revenue, and receptionist accounts.",
+    "subtitle": "Volume, absence, peak hours, deposit bookings, and receptionist accounts.",
     "filters": "Report range",
     "from": "From",
     "to": "To",
@@ -512,7 +589,7 @@
     "chartVolume": "Patient volume",
     "chartAbsence": "Absence rate",
     "chartPeaks": "Peak days & hours",
-    "chartRevenue": "Deposit revenue",
+    "chartRevenue": "Deposit bookings",
     "emptyHistory": "Not enough history yet. Keep running clinic days, then reopen this range.",
     "emptyRevenue": "No confirmed deposits in this range yet.",
     "insightVolume": "Busiest point in range: {{date}} with {{count}} appointments.",
@@ -654,6 +731,201 @@
     "dose": "Dose",
     "frequency": "Frequency",
     "duration": "Duration",
-    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}"
+    "prescription": "{{drug}} · {{dose}} · {{frequency}} · {{duration}}",
+    "noPrescription": "No prescription recorded for this visit."
+  },
+  "legal": {
+    "draftNotice": "Draft — pending legal review",
+    "draftNoticeDetail": "This text is a plain-language draft. It is not final and has not been reviewed by a lawyer.",
+    "version": "Version {{version}}",
+    "backHome": "Back to home",
+    "privacy": {
+      "title": "Privacy Policy",
+      "intro": "This page explains, in plain language, what ClinicQueue does with your information when you use a clinic's queue and booking service.",
+      "sections": [
+        {
+          "heading": "What we collect",
+          "body": [
+            "Identity and contact: your name (when the clinic records it), phone number or email, and your password (stored only as a one-way hash).",
+            "Queue and booking data: your bookings, queue numbers, arrival and visit times, and whether you attended.",
+            "Medical records entered by the clinic: diagnoses, clinical notes, prescriptions and similar information that the clinic's doctor or staff add to your file."
+          ]
+        },
+        {
+          "heading": "Why we use it",
+          "body": [
+            "To book you, place you in the queue and tell you when it is your turn.",
+            "To let the clinic care for you and keep your medical file.",
+            "To keep the service secure and to keep a record of who accessed health information."
+          ]
+        },
+        {
+          "heading": "Who can see it",
+          "body": [
+            "Only staff of the clinic you visit, and only what their role needs: receptionists see booking details; the treating doctor and the clinic owner can see your medical file.",
+            "Clinics are separated from each other. One clinic cannot see another clinic's patients.",
+            "You can see your own bookings and prescriptions, but you never see the doctor's clinical notes in the app."
+          ]
+        },
+        {
+          "heading": "How long we keep it",
+          "body": [
+            "Your account and booking data are kept while your account is active and as long as the clinic needs them to care for you.",
+            "Medical records are kept for the period the clinic is required to keep them. The exact periods will be confirmed in the final version of this policy."
+          ]
+        },
+        {
+          "heading": "Your rights",
+          "body": [
+            "Access: you can ask to see the personal data we hold about you.",
+            "Correction: you can ask us to fix information that is wrong.",
+            "Deletion: you can ask us to delete your account and data. Some medical records may need to be kept by the clinic; we will tell you if so."
+          ]
+        },
+        {
+          "heading": "Contact",
+          "body": [
+            "For any privacy request or question, contact the clinic you visit or the ClinicQueue team. Contact details will be added in the final version."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms of Service",
+      "intro": "These terms describe the rules for using ClinicQueue. By creating an account you confirm that you have read them.",
+      "sections": [
+        {
+          "heading": "What the service is",
+          "body": [
+            "ClinicQueue helps clinics manage bookings and waiting queues, and helps patients follow their place in the queue.",
+            "It is not an emergency service. In an emergency, contact emergency services or go to the nearest hospital."
+          ]
+        },
+        {
+          "heading": "Your account",
+          "body": [
+            "Give accurate information and keep your password private. You are responsible for activity under your account.",
+            "Tell the clinic or us if you think someone else is using your account."
+          ]
+        },
+        {
+          "heading": "Using the service",
+          "body": [
+            "Do not misuse the service, try to access other people's data, or interfere with its operation.",
+            "Book only for yourself or for someone you are authorised to act for. Missed bookings may be handled under the clinic's own attendance rules."
+          ]
+        },
+        {
+          "heading": "Health information",
+          "body": [
+            "Your health information is handled as described in the Privacy Policy.",
+            "The clinic, not ClinicQueue, is responsible for medical advice and treatment."
+          ]
+        },
+        {
+          "heading": "Changes and contact",
+          "body": [
+            "We may update these terms and the Privacy Policy. When they change, we will ask you to accept the new version.",
+            "For questions, contact the clinic you visit or the ClinicQueue team. Contact details will be added in the final version."
+          ]
+        }
+      ]
+    }
+  },
+  "activate": {
+    "title": "Activate your account",
+    "subtitle": "A clinic already created a record for you. Verify your phone number to set a password and use the app.",
+    "phoneLabel": "Phone number",
+    "sendCode": "Send code",
+    "sending": "Sending…",
+    "codeSentNotice": "If this number has a clinic-created record, we sent a 6-digit code by SMS. It is valid for 10 minutes.",
+    "codeLabel": "Verification code",
+    "passwordLabel": "New password",
+    "submit": "Activate account",
+    "submitting": "Activating…",
+    "resend": "Send a new code",
+    "changePhone": "Use a different number",
+    "invalidCode": "Invalid or expired code.",
+    "unavailable": "SMS verification is not available right now. Please ask reception to help you activate your account.",
+    "requestFailed": "Could not send the code. Try again in a moment.",
+    "completeFailed": "Could not activate the account. Check the details and try again.",
+    "hasAccount": "Already activated?"
+  },
+  "terms": {
+    "gateTitle": "Accept the updated terms",
+    "gateSubtitle": "To keep using ClinicQueue, please review and accept our current Terms of Service and Privacy Policy.",
+    "gateAccept": "Accept and continue",
+    "gateAccepting": "Saving…",
+    "gateFailed": "Could not record your acceptance. Please try again.",
+    "gateLogout": "Sign out"
+  },
+  "clinicSignup": {
+    "cta": "Register your clinic",
+    "title": "Register your clinic",
+    "subtitle": "Create the clinic and your owner account. You will set up the rest in a few quick steps.",
+    "name": "Clinic name",
+    "specialty": "Specialty",
+    "contact": "Clinic phone (optional)",
+    "adminEmail": "Your email",
+    "submit": "Create clinic",
+    "creating": "Creating…",
+    "failed": "Could not create the clinic."
+  },
+  "onboarding": {
+    "title": "Set up your clinic",
+    "subtitle": "Four quick steps. Each one saves on its own, and you can skip any step and come back later.",
+    "progressLabel": "Setup progress",
+    "progress": "Step {{current}} of {{total}}",
+    "steps": {
+      "profile": "Clinic profile",
+      "rules": "Hours and queue rules",
+      "staff": "Invite your team",
+      "share": "QR and join link"
+    },
+    "back": "Back",
+    "skip": "Skip",
+    "next": "Next",
+    "saveAndContinue": "Save and continue",
+    "finish": "Finish setup",
+    "bannerTitle": "Finish setting up your clinic",
+    "bannerBody": "Add your hours, queue rules, team, and share your QR code with patients.",
+    "bannerCta": "Continue setup",
+    "profile": {
+      "name": "Clinic name",
+      "specialty": "Specialty",
+      "timezoneHint": "Queue times and reports use this timezone.",
+      "logoHint": "Paste a link to your logo image.",
+      "colorInvalid": "Colors must be hex values such as #1B3A6B."
+    },
+    "rules": {
+      "hoursTitle": "Working days and hours",
+      "hoursHint": "Tick the days the clinic is open.",
+      "opens": "opens",
+      "closes": "closes",
+      "hoursInvalid": "Closing time must be after opening time on every open day."
+    },
+    "staff": {
+      "hint": "Add receptionists and the doctor. You can also manage them later from Reports.",
+      "loadError": "Could not load the list.",
+      "none": "No one added yet.",
+      "remove": "Remove",
+      "receptionists": {
+        "title": "Receptionists",
+        "invite": "Invite receptionist"
+      },
+      "doctors": {
+        "title": "Doctor",
+        "invite": "Invite doctor"
+      }
+    },
+    "days": {
+      "sat": "Saturday",
+      "sun": "Sunday",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday"
+    }
   }
 }

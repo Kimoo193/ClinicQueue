@@ -26,3 +26,7 @@ indent_size = 2
 
 [Makefile]
 indent_style = tab
+
+# EF Core-generated migrations: written with a BOM by the tooling; exclude from dotnet format
+[src/ClinicQueue.Infrastructure/Migrations/**.cs]
+generated_code = true

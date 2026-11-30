@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ClinicQueue.Application.Abstractions;
 using ClinicQueue.Application.Queue.Emergency;
 using ClinicQueue.Application.Queue.Sessions;
@@ -26,7 +25,9 @@ public static class EmergencyEndpoints
             .WithSummary("Pause the live queue without losing positions");
 
         group.MapPost("/queue-sessions/{id:guid}/resume", ResumeAsync)
-            .RequireAuthorization(Policies.Doctor)
+            // Both consoles pause and resume: a Receptionist-only user (not also ClinicOwner)
+            // could pause via reception-console and be unable to resume under a Doctor-only policy.
+            .RequireAuthorization(Policies.ClinicStaff)
             .RequireRateLimiting(Middleware.RateLimitingPolicies.Sensitive)
             .WithName("ResumeQueueSession")
             .WithSummary("Resume a paused queue from the stop point");
@@ -39,7 +40,7 @@ public static class EmergencyEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -84,7 +85,7 @@ public static class EmergencyEndpoints
             return Results.ValidationProblem(validation.ToDictionary());
         }
 
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -92,7 +93,7 @@ public static class EmergencyEndpoints
                 statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var userId = ResolveUserId(httpContext);
+        var userId = httpContext.User.ResolveUserId();
         if (userId is null)
         {
             return Results.Unauthorized();
@@ -124,7 +125,7 @@ public static class EmergencyEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -132,7 +133,7 @@ public static class EmergencyEndpoints
                 statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var userId = ResolveUserId(httpContext);
+        var userId = httpContext.User.ResolveUserId();
         if (userId is null)
         {
             return Results.Unauthorized();
@@ -166,18 +167,5 @@ public static class EmergencyEndpoints
         }
 
         return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-    }
-
-    private static Guid? ResolveClinicId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(JwtTenantProvider.ClinicIdClaimType);
-        return Guid.TryParse(raw, out var clinicId) ? clinicId : null;
-    }
-
-    private static Guid? ResolveUserId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                  ?? httpContext.User.FindFirstValue("sub");
-        return Guid.TryParse(raw, out var userId) ? userId : null;
     }
 }

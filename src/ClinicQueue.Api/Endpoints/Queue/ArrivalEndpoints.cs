@@ -1,4 +1,3 @@
-using System.Security.Claims;
 using ClinicQueue.Application.Abstractions;
 using ClinicQueue.Application.Notifications;
 using ClinicQueue.Application.Queue.Booking;
@@ -26,7 +25,9 @@ public static class ArrivalEndpoints
             .WithSummary("Confirm patient arrival and assign a real queue number");
 
         group.MapPost("/appointments/{id:guid}/call-next", CallNextAsync)
-            .RequireAuthorization(Policies.Receptionist)
+            // Both consoles trigger this: reception pulls the next patient, and the doctor
+            // console's "Next" button calls it directly when moving to a checked-in patient.
+            .RequireAuthorization(Policies.ClinicStaff)
             .RequireRateLimiting(Middleware.RateLimitingPolicies.Sensitive)
             .WithName("CallNext")
             .WithSummary("Call the next confirmed patient into the clinic");
@@ -44,7 +45,9 @@ public static class ArrivalEndpoints
             .WithSummary("Mark an active appointment absent and advance the queue");
 
         group.MapGet("/appointments/today", ListTodayAsync)
-            .RequireAuthorization(Policies.Receptionist)
+            // Read-only; both the reception console and the doctor console load today's queue
+            // from here.
+            .RequireAuthorization(Policies.ClinicStaff)
             .WithName("ListTodayAppointments")
             .WithSummary("List today's appointments for the active clinic");
 
@@ -66,7 +69,7 @@ public static class ArrivalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -110,7 +113,7 @@ public static class ArrivalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -121,7 +124,7 @@ public static class ArrivalEndpoints
         try
         {
             var result = await handler.HandleAsync(
-                new CallNextCommand(id, clinicId.Value),
+                new CallNextCommand(id, clinicId.Value, httpContext.User.ResolveUserId()),
                 cancellationToken);
 
             await TryPublishSessionPositionsAsync(
@@ -152,7 +155,7 @@ public static class ArrivalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -212,7 +215,7 @@ public static class ArrivalEndpoints
             return Results.ValidationProblem(validation.ToDictionary());
         }
 
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null || clinicId.Value != request.ClinicId)
         {
             return Results.Problem(
@@ -220,7 +223,7 @@ public static class ArrivalEndpoints
                 statusCode: StatusCodes.Status403Forbidden);
         }
 
-        var userId = ResolveUserId(httpContext);
+        var userId = httpContext.User.ResolveUserId();
         if (userId is null)
         {
             return Results.Unauthorized();
@@ -284,8 +287,8 @@ public static class ArrivalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
-        var userId = ResolveUserId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
+        var userId = httpContext.User.ResolveUserId();
         if (clinicId is null || userId is null)
         {
             return Results.Problem(
@@ -319,7 +322,7 @@ public static class ArrivalEndpoints
         HttpContext httpContext,
         CancellationToken cancellationToken)
     {
-        var clinicId = ResolveClinicId(httpContext);
+        var clinicId = httpContext.User.ResolveClinicId();
         if (clinicId is null)
         {
             return Results.Problem(
@@ -358,6 +361,9 @@ public static class ArrivalEndpoints
                 a.RealNumber,
                 a.IsInstantEntry,
                 a.PossibleUrgentFlag,
+                a.UrgencyRequested,
+                UrgencyStatus = a.UrgencyStatus.ToString(),
+                a.UrgencyRejectReason,
                 DepositConfirmed = a.DepositConfirmedAt != null
             })
             .ToListAsync(cancellationToken);
@@ -376,24 +382,32 @@ public static class ArrivalEndpoints
         // Resolve a human label (patient email/phone) per membership so the console shows who
         // the patient is rather than a truncated GUID. Scoped to this clinic's memberships by RLS.
         var labelByMembership = membershipIds.Count == 0
-            ? new Dictionary<Guid, string>()
+            ? new Dictionary<Guid, (string Label, bool HasAppAccess)>()
             : await db.ClinicMemberships.AsNoTracking()
                 .Where(m => membershipIds.Contains(m.Id))
                 .Join(
                     db.Users.AsNoTracking(),
                     m => m.UserId,
                     u => u.Id,
-                    (m, u) => new { m.Id, u.EmailOrPhone })
-                .ToDictionaryAsync(x => x.Id, x => x.EmailOrPhone, cancellationToken);
+                    (m, u) => new { m.Id, u.EmailOrPhone, u.HasAppAccess })
+                .ToDictionaryAsync(
+                    x => x.Id,
+                    x => (Label: x.EmailOrPhone, HasAppAccess: x.HasAppAccess),
+                    cancellationToken);
 
         var appointments = rows.Select(a =>
         {
             AbsenceFlagResult? flag = null;
             string? patientLabel = null;
+            var hasAppAccess = true;
             if (a.PatientMembershipId is { } mid)
             {
                 flags.TryGetValue(mid, out flag);
-                labelByMembership.TryGetValue(mid, out patientLabel);
+                if (labelByMembership.TryGetValue(mid, out var info))
+                {
+                    patientLabel = info.Label;
+                    hasAppAccess = info.HasAppAccess;
+                }
             }
 
             return new ReceptionAppointmentDto(
@@ -411,7 +425,11 @@ public static class ArrivalEndpoints
                 flag?.AbsenceCount ?? 0,
                 flag?.MembershipStatus,
                 a.DepositConfirmed,
-                patientLabel);
+                patientLabel,
+                hasAppAccess,
+                a.UrgencyRequested,
+                a.UrgencyStatus,
+                a.UrgencyRejectReason);
         }).ToList();
 
         return Results.Ok(appointments);
@@ -492,18 +510,5 @@ public static class ArrivalEndpoints
         }
 
         return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
-    }
-
-    private static Guid? ResolveClinicId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(JwtTenantProvider.ClinicIdClaimType);
-        return Guid.TryParse(raw, out var clinicId) ? clinicId : null;
-    }
-
-    private static Guid? ResolveUserId(HttpContext httpContext)
-    {
-        var raw = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                  ?? httpContext.User.FindFirstValue("sub");
-        return Guid.TryParse(raw, out var userId) ? userId : null;
     }
 }
