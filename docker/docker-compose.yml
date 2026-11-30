@@ -34,8 +34,6 @@ services:
       Hangfire__Enabled: "true"
       Database__ApplyMigrationsOnStartup: "true"
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGIN:-}
-      Sms__Provider: ${Sms__Provider:-}
-      Sms__CodePepper: ${Sms__CodePepper:-}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
       interval: 15s

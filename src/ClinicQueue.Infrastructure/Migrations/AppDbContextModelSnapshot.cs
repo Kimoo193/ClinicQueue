@@ -245,49 +245,6 @@ namespace ClinicQueue.Infrastructure.Migrations
                     b.ToTable("dependents", (string)null);
                 });
 
-            modelBuilder.Entity("ClinicQueue.Domain.Identity.PhoneVerification", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<int>("Attempts")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("CodeHash")
-                        .IsRequired()
-                        .HasMaxLength(128)
-                        .HasColumnType("character varying(128)");
-
-                    b.Property<DateTime?>("ConsumedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("ExpiresAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Phone")
-                        .IsRequired()
-                        .HasMaxLength(320)
-                        .HasColumnType("character varying(320)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Phone")
-                        .IsUnique()
-                        .HasDatabaseName("UX_phone_verifications_Phone_live")
-                        .HasFilter("\"ConsumedAt\" IS NULL");
-
-                    b.HasIndex("Phone", "CreatedAt");
-
-                    b.ToTable("phone_verifications", (string)null);
-                });
-
             modelBuilder.Entity("ClinicQueue.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")

@@ -72,59 +72,6 @@ async function readProblemCode(response: Response): Promise<string | undefined> 
   }
 }
 
-export type PhoneVerificationFailure = "unavailable" | "invalid" | "rejected";
-
-export class PhoneVerificationError extends Error {
-  readonly failure: PhoneVerificationFailure;
-
-  constructor(failure: PhoneVerificationFailure) {
-    super(failure);
-    this.name = "PhoneVerificationError";
-    this.failure = failure;
-  }
-}
-
-function toPhoneVerificationError(status: number): PhoneVerificationError {
-  if (status === 503) {
-    return new PhoneVerificationError("unavailable");
-  }
-  return new PhoneVerificationError(status === 400 ? "invalid" : "rejected");
-}
-
-/** Resolves on 202 — the API answers identically whether or not the phone is eligible. */
-export async function requestPhoneVerification(phone: string): Promise<void> {
-  const response = await apiFetch("/api/v1/auth/phone-verification/request", {
-    method: "POST",
-    skipUnauthorizedHandler: true,
-    body: JSON.stringify({ phone }),
-  });
-  if (!response.ok) {
-    throw toPhoneVerificationError(response.status);
-  }
-}
-
-export async function completePhoneVerification(
-  phone: string,
-  code: string,
-  password: string,
-  acceptTerms: boolean,
-): Promise<void> {
-  const response = await apiFetch("/api/v1/auth/phone-verification/complete", {
-    method: "POST",
-    skipUnauthorizedHandler: true,
-    body: JSON.stringify({
-      phone,
-      code,
-      password,
-      acceptTerms,
-      termsVersion: TERMS_VERSION,
-    }),
-  });
-  if (!response.ok) {
-    throw toPhoneVerificationError(response.status);
-  }
-}
-
 export async function acceptTermsRequest(): Promise<void> {
   const response = await apiFetch("/api/v1/auth/accept-terms", {
     method: "POST",

@@ -29,7 +29,6 @@ public interface IAppDbContext
     DbSet<ClinicExportJob> ClinicExportJobs { get; }
     DbSet<Rating> Ratings { get; }
     DbSet<AuditLog> AuditLogs { get; }
-    DbSet<PhoneVerification> PhoneVerifications { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -3,7 +3,6 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 
 import { AuthProvider } from "@/features/auth/AuthProvider";
 import { LoginPage } from "@/features/auth/LoginPage";
-import { ActivatePage } from "@/features/auth/ActivatePage";
 import { ClinicSignUpPage } from "@/features/auth/ClinicSignUpPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { AdminConsolePage } from "@/features/admin-console/AdminConsolePage";
@@ -48,7 +47,6 @@ function AppRoutes() {
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="activate" element={<ActivatePage />} />
         <Route path="clinic-signup" element={<ClinicSignUpPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="terms" element={<TermsPage />} />

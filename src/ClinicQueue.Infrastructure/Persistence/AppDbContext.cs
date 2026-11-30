@@ -41,7 +41,6 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Prescription> Prescriptions => Set<Prescription>();
     public DbSet<ClinicExportJob> ClinicExportJobs => Set<ClinicExportJob>();
     public DbSet<Rating> Ratings => Set<Rating>();
-    public DbSet<PhoneVerification> PhoneVerifications => Set<PhoneVerification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -87,7 +86,6 @@ public class AppDbContext : DbContext, IAppDbContext
         ConfigurePrescription(modelBuilder);
         ConfigureClinicExportJob(modelBuilder);
         ConfigureRating(modelBuilder);
-        ConfigurePhoneVerification(modelBuilder);
 
         // Intentionally NO HasQueryFilter for tenant isolation — applied in BaseRepository at execution time.
     }
@@ -130,20 +128,6 @@ public class AppDbContext : DbContext, IAppDbContext
         e.Property(x => x.ClaimTokenHash).HasMaxLength(128);
         e.Property(x => x.TermsVersion).HasMaxLength(20);
         e.HasIndex(x => x.ClaimTokenHash);
-    }
-
-    private static void ConfigurePhoneVerification(ModelBuilder modelBuilder)
-    {
-        // Global pre-auth table like users: no ClinicId, no RLS.
-        var e = modelBuilder.Entity<PhoneVerification>();
-        e.ToTable("phone_verifications");
-        e.HasKey(x => x.Id);
-        e.HasIndex(x => new { x.Phone, x.CreatedAt });
-        // Defense in depth: at most one live (unconsumed) code per phone.
-        e.HasIndex(x => x.Phone).IsUnique().HasFilter("\"ConsumedAt\" IS NULL")
-            .HasDatabaseName("UX_phone_verifications_Phone_live");
-        e.Property(x => x.Phone).HasMaxLength(320).IsRequired();
-        e.Property(x => x.CodeHash).HasMaxLength(128).IsRequired();
     }
 
     private static void ConfigureClinic(ModelBuilder modelBuilder)

@@ -110,10 +110,6 @@ public static class DependencyInjection
         services.AddScoped<ISearchPatientsHandler, SearchPatientsHandler>();
         services.AddScoped<IActivatePatientAccessHandler, ActivatePatientAccessHandler>();
         services.AddScoped<IClaimAccountHandler, ClaimAccountHandler>();
-        services.AddScoped<IRequestPhoneVerificationHandler, RequestPhoneVerificationHandler>();
-        services.AddScoped<ICompletePhoneVerificationHandler, CompletePhoneVerificationHandler>();
-        services.AddSingleton<IPhoneVerificationSettings, PhoneVerificationSettings>();
-        AddSmsSender(services, configuration);
         services.AddScoped<IClinicReportsHandler, ClinicReportsHandler>();
         services.AddScoped<ISubmitRatingHandler, SubmitRatingHandler>();
         services.AddScoped<IGetClinicRatingHandler, GetClinicRatingHandler>();
@@ -258,22 +254,6 @@ public static class DependencyInjection
         }
 
         return services;
-    }
-
-    private static void AddSmsSender(IServiceCollection services, IConfiguration configuration)
-    {
-        var provider = configuration[$"{SmsOptions.SectionName}:Provider"];
-        if (string.IsNullOrWhiteSpace(provider))
-        {
-            services.AddScoped<ISmsSender, LoggingSmsSender>();
-            return;
-        }
-
-        // TODO(product owner): wire the chosen provider (Twilio or a local Egyptian provider) here,
-        // e.g. case "twilio": services.AddHttpClient<ISmsSender, TwilioSmsSender>(); — see
-        // docs/configuration.md "SMS / phone verification". Fail fast rather than pretend to send.
-        throw new InvalidOperationException(
-            $"Sms:Provider '{provider}' is not supported yet. Leave it empty or implement the provider (see docs/configuration.md).");
     }
 
     /// <summary>
