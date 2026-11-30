@@ -13,27 +13,14 @@ public sealed record InviteReceptionistCommand(
     string Name,
     ClinicRole Role = ClinicRole.Receptionist);
 
-/// <summary>
-/// <see cref="SetupToken"/>/<see cref="SetupLink"/>/<see cref="SetupExpiresAt"/> are present only when
-/// <see cref="SetupRequired"/> is true (new or never-set-password user); they are shown to the owner once.
-/// </summary>
-public sealed record InviteReceptionistResult(
-    Guid MembershipId,
-    Guid UserId,
-    string Name,
-    bool SetupRequired = false,
-    string? SetupToken = null,
-    string? SetupLink = null,
-    DateTime? SetupExpiresAt = null,
-    bool SetupPendingElsewhere = false);
+public sealed record InviteReceptionistResult(Guid MembershipId, Guid UserId, string Name);
 
 public sealed record ReceptionistMembershipDto(
     Guid MembershipId,
     Guid UserId,
     string EmailOrPhone,
     string Status,
-    DateTime CreatedAt,
-    bool SetupPending = false);
+    DateTime CreatedAt);
 
 public sealed record RevokeReceptionistCommand(
     Guid ClinicId,
@@ -79,16 +66,16 @@ public interface IRevokeReceptionistHandler
 public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 {
     private readonly IAppDbContext _db;
-    private readonly IPrivilegedDbContext _privileged;
+    private readonly IPasswordHasher _passwordHasher;
     private readonly IAuditWriter _audit;
 
     public InviteReceptionistHandler(
         IAppDbContext db,
-        IPrivilegedDbContext privileged,
+        IPasswordHasher passwordHasher,
         IAuditWriter audit)
     {
         _db = db;
-        _privileged = privileged;
+        _passwordHasher = passwordHasher;
         _audit = audit;
     }
 
@@ -104,39 +91,27 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
         }
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.EmailOrPhone == email, cancellationToken);
-        if (user is not null)
+        if (user is null)
         {
-            var existing = await _db.ClinicMemberships.AsNoTracking()
-                .AnyAsync(
-                    m => m.ClinicId == command.ClinicId
-                         && m.UserId == user.Id
-                         && m.Role == command.Role,
-                    cancellationToken);
-            if (existing)
+            user = new User
             {
-                throw new InvalidOperationException($"This user is already a {command.Role.ToString().ToLowerInvariant()} for the clinic.");
-            }
-
-            if (!user.HasAppAccess)
-            {
-                throw new InvalidOperationException("This identity is a clinic-created patient record and cannot be invited as staff.");
-            }
-        }
-        else
-        {
-            // No password until the invitee completes setup with the one-time code; login rejects a null hash.
-            user = new User { EmailOrPhone = email };
+                EmailOrPhone = email,
+                PasswordHash = _passwordHasher.Hash(Guid.NewGuid().ToString("N") + "Aa1!")
+            };
             _db.Users.Add(user);
+            await _db.SaveChangesAsync(cancellationToken);
         }
 
-        // A passwordless identity that already belongs to another clinic never gets a code for this clinic:
-        // whoever completes setup controls the identity, which would expose the first clinic's data.
-        var needsSetup = string.IsNullOrEmpty(user.PasswordHash);
-        var sharedWithOtherClinic = needsSetup
-            && await StaffSetupTokens.HasOtherClinicMembershipAsync(_privileged, user.Id, command.ClinicId, cancellationToken);
-        (string Raw, DateTime ExpiresAt)? setup = needsSetup && !sharedWithOtherClinic
-            ? StaffSetupTokens.Issue(user)
-            : null;
+        var existing = await _db.ClinicMemberships.AsNoTracking()
+            .AnyAsync(
+                m => m.ClinicId == command.ClinicId
+                     && m.UserId == user.Id
+                     && m.Role == command.Role,
+                cancellationToken);
+        if (existing)
+        {
+            throw new InvalidOperationException($"This user is already a {command.Role.ToString().ToLowerInvariant()} for the clinic.");
+        }
 
         var membership = new ClinicMembership
         {
@@ -157,12 +132,7 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        var name = command.Name.Trim();
-        return setup is { } issued
-            ? new InviteReceptionistResult(
-                membership.Id, user.Id, name, true, issued.Raw, StaffSetupTokens.LinkPath(issued.Raw), issued.ExpiresAt)
-            : new InviteReceptionistResult(
-                membership.Id, user.Id, name, SetupRequired: sharedWithOtherClinic, SetupPendingElsewhere: sharedWithOtherClinic);
+        return new InviteReceptionistResult(membership.Id, user.Id, command.Name.Trim());
     }
 }
 
@@ -197,8 +167,7 @@ public sealed class ListReceptionistsHandler : IListReceptionistsHandler
                 m.UserId,
                 m.User!.EmailOrPhone,
                 m.Status.ToString(),
-                m.CreatedAt,
-                m.User.PasswordHash == null && m.User.HasAppAccess))
+                m.CreatedAt))
             .Take(100)
             .ToListAsync(cancellationToken);
     }
@@ -207,13 +176,11 @@ public sealed class ListReceptionistsHandler : IListReceptionistsHandler
 public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
 {
     private readonly IAppDbContext _db;
-    private readonly IPrivilegedDbContext _privileged;
     private readonly IAuditWriter _audit;
 
-    public RevokeReceptionistHandler(IAppDbContext db, IPrivilegedDbContext privileged, IAuditWriter audit)
+    public RevokeReceptionistHandler(IAppDbContext db, IAuditWriter audit)
     {
         _db = db;
-        _privileged = privileged;
         _audit = audit;
     }
 
@@ -223,7 +190,6 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
     {
         StaffRoles.EnsureStaffRole(command.Role);
         var membership = await _db.ClinicMemberships
-            .Include(m => m.User)
             .FirstOrDefaultAsync(
                 m => m.Id == command.MembershipId
                      && m.ClinicId == command.ClinicId
@@ -237,16 +203,6 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
         }
 
         membership.Status = MembershipStatus.Restricted;
-
-        // A revoked person who never finished setup must not be able to use their code, unless another
-        // clinic still has them as active staff (completion also re-checks an active staff membership).
-        var user = membership.User!;
-        if (string.IsNullOrEmpty(user.PasswordHash) && user.SetupTokenHash is not null
-            && !await StaffSetupTokens.HasOtherActiveStaffMembershipAsync(_privileged, user.Id, membership.Id, cancellationToken))
-        {
-            user.SetupTokenHash = null;
-            user.SetupTokenExpiresAt = null;
-        }
 
         _audit.Append(
             command.ClinicId,

@@ -8,7 +8,7 @@ import { useAuth } from "@/features/auth/AuthProvider";
 import { TermsAcceptField } from "./TermsAcceptField";
 
 /** Paths that must stay reachable while the gate is up (reading the documents being accepted). */
-const EXEMPT_PATHS = ["/terms", "/privacy", "/login", "/setup"];
+const EXEMPT_PATHS = ["/terms", "/privacy", "/login"];
 
 // eslint-disable-next-line react-refresh/only-export-components -- small pure helper colocated with its component
 export function isTermsGateExempt(pathname: string): boolean {

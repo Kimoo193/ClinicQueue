@@ -115,8 +115,6 @@ public static class DependencyInjection
         services.AddScoped<ISubmitRatingHandler, SubmitRatingHandler>();
         services.AddScoped<IGetClinicRatingHandler, GetClinicRatingHandler>();
         services.AddScoped<IInviteReceptionistHandler, InviteReceptionistHandler>();
-        services.AddScoped<IRegenerateStaffSetupCodeHandler, RegenerateStaffSetupCodeHandler>();
-        services.AddScoped<ICompleteStaffSetupHandler, CompleteStaffSetupHandler>();
         services.AddScoped<IListReceptionistsHandler, ListReceptionistsHandler>();
         services.AddScoped<IRevokeReceptionistHandler, RevokeReceptionistHandler>();
         services.AddScoped<ICountAheadService, CountAheadService>();

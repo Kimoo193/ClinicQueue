@@ -100,14 +100,3 @@ What it shows, per account:
 
 - `patient4`'s "my appointments" call returns `[]`. That's not a bug: the appointment was booked *on their behalf* by reception (a phone-deposit booking), so it belongs to `BookedByUserId=reception`, not the patient. It's visible in the reception `today` list instead (temp number 12, status `Booked`). This is the seeded scenario for the arrival-confirmation flow.
 - Re-running `./scripts/seed-demo.sh` wipes and rebuilds all of the above (matched by email domain `@clinic.test` / `@seed.local` and `admin@clinicqueue.app`) — safe to run repeatedly.
-
-## Real staff (receptionists and doctors) get access with a one-time setup code
-
-Demo accounts have seeded passwords. Real staff do not: the owner invites them (onboarding wizard "Invite your team" step, or Reports > Staff) and the API creates the user with **no password**, so they cannot log in yet.
-
-1. The invite response (`POST /api/v1/clinics/{id}/memberships/receptionists|doctors`) returns `setupRequired: true`, a one-time `setupToken`, a `setupLink` (`/setup?token=...`) and `setupExpiresAt` (72 hours). The owner UI shows them once with Copy and WhatsApp-share buttons. The raw code is never stored (only its SHA-256 hash) and never logged, and it cannot be shown again.
-2. The owner hands the link to the staff member (WhatsApp, in person). They open `/setup`, choose a password, accept the Terms and are sent to login.
-3. Lost or expired code: the owner clicks "Generate new code" on a "Setup pending" row (`POST .../memberships/{kind}/{membershipId}/setup-code`). The previous code stops working.
-4. If the invited person already has an account with a password (for example a patient who is also staff elsewhere), no code is issued (`setupRequired: false`), their password is untouched and they log in as usual.
-
-Completion is the anonymous, rate-limited `POST /api/v1/auth/staff-setup` (`{ token, password, acceptTerms, termsVersion }`). Every failure returns the same "Invalid or expired setup code".

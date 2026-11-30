@@ -32,23 +32,6 @@ public sealed class AcceptTermsRequestValidator : AbstractValidator<AcceptTermsR
     public AcceptTermsRequestValidator() => this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
 }
 
-/// <summary>Anonymous: complete an invited staff member's account with the one-time setup code (T116).</summary>
-public sealed record StaffSetupRequest(
-    string Token,
-    string Password,
-    bool AcceptTerms = false,
-    string? TermsVersion = null);
-
-public sealed class StaffSetupRequestValidator : AbstractValidator<StaffSetupRequest>
-{
-    public StaffSetupRequestValidator()
-    {
-        RuleFor(x => x.Token).NotEmpty().MaximumLength(200);
-        this.RequireNewPassword(x => x.Password);
-        this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
-    }
-}
-
 /// <summary>Re-issue a tenant-scoped token for another clinic the user is a member of.</summary>
 public sealed record SwitchClinicRequest(Guid ClinicId);
 

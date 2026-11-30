@@ -35,14 +35,6 @@ public class User : BaseEntity
 
     public DateTime? ClaimTokenExpiresAt { get; set; }
 
-    /// <summary>
-    /// SHA-256 hash of the one-time setup code an owner hands to invited staff (T116); null when none is active.
-    /// Deliberately separate from <see cref="ClaimTokenHash"/> so the patient-claim rules do not apply to staff.
-    /// </summary>
-    public string? SetupTokenHash { get; set; }
-
-    public DateTime? SetupTokenExpiresAt { get; set; }
-
     /// <summary>UTC time the person accepted the Privacy Policy and Terms; null if never recorded (pre-existing, reception-created or staff-provisioned accounts).</summary>
     public DateTime? TermsAcceptedAt { get; set; }
 

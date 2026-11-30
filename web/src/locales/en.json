@@ -914,34 +914,5 @@
       "thu": "Thursday",
       "fri": "Friday"
     }
-  },
-  "staffSetup": {
-    "pending": "Setup pending",
-    "regenerate": "Generate new code",
-    "cardTitle": "Setup code for {{name}}",
-    "cardNote": "Shown only once. Send it to the staff member yourself (WhatsApp or in person). It expires in 72 hours. Generating a new code cancels this one.",
-    "linkLabel": "Setup link",
-    "codeLabel": "Setup code",
-    "copyLink": "Copy link",
-    "copyCode": "Copy code",
-    "copied": "Copied.",
-    "copyFailed": "Could not copy. Select the text and copy it manually.",
-    "whatsapp": "Share via WhatsApp",
-    "dismiss": "Done",
-    "shareMessage": "You have been invited to ClinicQueue. Open this link to set your password (valid for 72 hours): {{url}}",
-    "existingAccount": "This person already has an account and can log in with their existing password. No setup code is needed.",
-    "loginNotice": "Your account is ready. Log in with your email and the new password.",
-    "page": {
-      "title": "Set up your account",
-      "subtitle": "Choose a password to finish setting up your ClinicQueue staff account.",
-      "password": "New password",
-      "confirm": "Confirm password",
-      "mismatch": "Passwords do not match.",
-      "missingToken": "This setup link is incomplete. Ask your clinic owner for a new one.",
-      "submit": "Set password and continue",
-      "submitting": "Saving…",
-      "failed": "Could not complete setup."
-    },
-    "pendingElsewhere": "This person's account setup is pending with the clinic that invited them first. Once they finish, they can sign in here too."
   }
 }

@@ -4,17 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 
-import { SetupCodeCard } from "@/features/staff-setup/SetupCodeCard";
-import { inviteNoticeKey } from "@/features/staff-setup/setupCode";
-
-import {
-  inviteStaff,
-  listStaff,
-  regenerateSetupCode,
-  revokeStaff,
-  type StaffKind,
-  type StaffSetupCode,
-} from "./api";
+import { inviteStaff, listStaff, revokeStaff, type StaffKind } from "./api";
 import type { StepProps } from "./stepTypes";
 
 /** Step 3: invite receptionist(s) and the doctor through the existing membership endpoints. */
@@ -48,30 +38,14 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [issued, setIssued] = useState<{ label: string; code: StaffSetupCode } | null>(null);
   const queryKey = ["onboarding-staff", clinicId, kind];
 
   const list = useQuery({ queryKey, queryFn: () => listStaff(clinicId, kind) });
 
   const invite = useMutation({
     mutationFn: () => inviteStaff(clinicId, kind, { email: email.trim(), name: name.trim() }),
-    onSuccess: async (result) => {
+    onSuccess: async () => {
       setError(null);
-      const noticeKey = inviteNoticeKey(result);
-      setNotice(noticeKey ? t(noticeKey) : null);
-      setIssued(
-        result.setupRequired && result.setupToken && result.setupLink && result.setupExpiresAt
-          ? {
-              label: email.trim(),
-              code: {
-                setupToken: result.setupToken,
-                setupLink: result.setupLink,
-                setupExpiresAt: result.setupExpiresAt,
-              },
-            }
-          : null,
-      );
       setEmail("");
       setName("");
       await queryClient.invalidateQueries({ queryKey });
@@ -82,16 +56,6 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
   const revoke = useMutation({
     mutationFn: (membershipId: string) => revokeStaff(clinicId, kind, membershipId),
     onSuccess: async () => { await queryClient.invalidateQueries({ queryKey }); },
-    onError: (e: Error) => { setError(e.message); },
-  });
-
-  const regenerate = useMutation({
-    mutationFn: (m: { membershipId: string; label: string }) =>
-      regenerateSetupCode(clinicId, kind, m.membershipId).then((code) => ({ label: m.label, code })),
-    onSuccess: (result) => {
-      setError(null);
-      setIssued(result);
-    },
     onError: (e: Error) => { setError(e.message); },
   });
 
@@ -116,23 +80,7 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
             .filter((m) => m.status !== "Restricted")
             .map((m) => (
               <li key={m.membershipId} className="flex items-center justify-between gap-2 text-sm">
-                <span>
-                  <span dir="ltr">{m.emailOrPhone}</span>
-                  {m.setupPending ? (
-                    <span className="ms-2 text-xs text-muted-foreground">{t("staffSetup.pending")}</span>
-                  ) : null}
-                </span>
-                {m.setupPending ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={regenerate.isPending}
-                    onClick={() => { regenerate.mutate({ membershipId: m.membershipId, label: m.emailOrPhone }); }}
-                  >
-                    {t("staffSetup.regenerate")}
-                  </Button>
-                ) : null}
+                <span dir="ltr">{m.emailOrPhone}</span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -178,18 +126,6 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
         <p className="cq-alert" role="alert">
           {error}
         </p>
-      ) : null}
-      {notice ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {issued ? (
-        <SetupCodeCard
-          staffLabel={issued.label}
-          code={issued.code}
-          onDismiss={() => { setIssued(null); }}
-        />
       ) : null}
     </section>
   );

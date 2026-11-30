@@ -7,7 +7,6 @@ import { ClinicSignUpPage } from "@/features/auth/ClinicSignUpPage";
 import { RegisterPage } from "@/features/auth/RegisterPage";
 import { AdminConsolePage } from "@/features/admin-console/AdminConsolePage";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
-import { SetupPage } from "@/features/staff-setup/SetupPage";
 import { TermsGate } from "@/features/legal/TermsGate";
 import { OnboardingPage } from "@/features/owner-onboarding/OnboardingPage";
 import { OwnerReportsPage } from "@/features/owner-reports/OwnerReportsPage";
@@ -48,7 +47,6 @@ function AppRoutes() {
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route path="setup" element={<SetupPage />} />
         <Route path="clinic-signup" element={<ClinicSignUpPage />} />
         <Route path="privacy" element={<PrivacyPage />} />
         <Route path="terms" element={<TermsPage />} />

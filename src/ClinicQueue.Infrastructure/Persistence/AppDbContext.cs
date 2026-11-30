@@ -128,8 +128,6 @@ public class AppDbContext : DbContext, IAppDbContext
         e.Property(x => x.ClaimTokenHash).HasMaxLength(128);
         e.Property(x => x.TermsVersion).HasMaxLength(20);
         e.HasIndex(x => x.ClaimTokenHash);
-        e.Property(x => x.SetupTokenHash).HasMaxLength(128);
-        e.HasIndex(x => x.SetupTokenHash);
     }
 
     private static void ConfigureClinic(ModelBuilder modelBuilder)
