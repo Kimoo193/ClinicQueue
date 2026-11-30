@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 import { SetupCodeCard } from "@/features/staff-setup/SetupCodeCard";
+import { inviteNoticeKey } from "@/features/staff-setup/setupCode";
 
 import {
   inviteStaff,
@@ -57,7 +58,8 @@ function StaffSection({ clinicId, kind }: { clinicId: string; kind: StaffKind })
     mutationFn: () => inviteStaff(clinicId, kind, { email: email.trim(), name: name.trim() }),
     onSuccess: async (result) => {
       setError(null);
-      setNotice(result.setupRequired ? null : t("staffSetup.existingAccount"));
+      const noticeKey = inviteNoticeKey(result);
+      setNotice(noticeKey ? t(noticeKey) : null);
       setIssued(
         result.setupRequired && result.setupToken && result.setupLink && result.setupExpiresAt
           ? {

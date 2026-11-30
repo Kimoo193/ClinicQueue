@@ -28,7 +28,7 @@ public sealed class StaffSetupTests(Infrastructure.PostgresFixture fixture)
 
     private sealed record Owner(Guid ClinicId, string Email, string Token);
 
-    private sealed record Invite(Guid MembershipId, string Email, string? Token, bool SetupRequired, string? Link);
+    private sealed record Invite(Guid MembershipId, string Email, string? Token, bool SetupRequired, string? Link, bool PendingElsewhere);
 
     private async Task<(Infrastructure.AppRoleApiFactory Factory, HttpClient Client)> StartAsync()
     {
@@ -248,6 +248,84 @@ public sealed class StaffSetupTests(Infrastructure.PostgresFixture fixture)
         (await SetupAsync(client, invite.Token!)).StatusCode.Should().Be(HttpStatusCode.NoContent, "original code untouched");
     }
 
+    [Theory]
+    [InlineData("receptionists")]
+    [InlineData("doctors")]
+    public async Task Second_clinic_inviting_a_pending_identity_gets_no_code_and_cannot_regenerate(string kind)
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+        using var __ = client;
+        var a = await CreateOwnerAsync(client);
+        var b = await CreateOwnerAsync(client);
+        var email = NewEmail();
+        var first = await InviteAsync(client, a, kind, email);
+
+        var second = await InviteAsync(client, b, kind, email);
+
+        second.Token.Should().BeNull("B must never receive a code for an identity already staff at A");
+        second.Link.Should().BeNull();
+        second.SetupRequired.Should().BeTrue();
+        second.PendingElsewhere.Should().BeTrue();
+
+        using var regenerate = await PostAuthed(client, b.Token,
+            $"/api/v1/clinics/{b.ClinicId}/memberships/{kind}/{second.MembershipId}/setup-code", null);
+        regenerate.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await regenerate.Content.ReadAsStringAsync()).Should().NotContain(a.ClinicId.ToString());
+
+        using var regenerateByFirst = await PostAuthed(client, a.Token,
+            $"/api/v1/clinics/{a.ClinicId}/memberships/{kind}/{first.MembershipId}/setup-code", null);
+        regenerateByFirst.StatusCode.Should().Be(HttpStatusCode.Conflict, "the identity is now shared");
+
+        (await SetupAsync(client, first.Token!)).StatusCode.Should().Be(HttpStatusCode.NoContent, "A's original code still works");
+
+        using var login = await LoginRawAsync(client, email, NewPassword);
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var xToken = ExtractCookie(login, TokenService.AccessCookieName);
+        using var switched = await PostAuthed(client, xToken, "/api/v1/auth/switch-clinic", new { clinicId = b.ClinicId });
+        switched.StatusCode.Should().Be(HttpStatusCode.OK, await switched.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData("receptionists")]
+    [InlineData("doctors")]
+    public async Task Revoked_before_setup_cannot_use_the_code(string kind)
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+        using var __ = client;
+        var owner = await CreateOwnerAsync(client);
+        var invite = await InviteAsync(client, owner, kind, NewEmail());
+
+        using var revoked = await SendAuthed(client, HttpMethod.Delete, owner.Token,
+            $"/api/v1/clinics/{owner.ClinicId}/memberships/{kind}/{invite.MembershipId}", null);
+        revoked.StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var setup = await SetupAsync(client, invite.Token!);
+        setup.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await setup.Content.ReadAsStringAsync()).Should().Contain(StaffSetupTokens.InvalidMessage);
+        await using var db = OwnerContext();
+        (await db.Users.AsNoTracking().SingleAsync(u => u.EmailOrPhone == invite.Email)).PasswordHash.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Code_is_rejected_when_membership_was_restricted_without_clearing_the_token()
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+        using var __ = client;
+        var owner = await CreateOwnerAsync(client);
+        var invite = await InviteAsync(client, owner, "receptionists", NewEmail());
+        await using (var db = OwnerContext())
+        {
+            var membership = await db.ClinicMemberships.SingleAsync(m => m.Id == invite.MembershipId);
+            membership.Status = MembershipStatus.Restricted;
+            await db.SaveChangesAsync();
+        }
+
+        (await SetupAsync(client, invite.Token!)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
     [Fact]
     public async Task List_marks_staff_without_password_as_setup_pending()
     {
@@ -294,7 +372,8 @@ public sealed class StaffSetupTests(Infrastructure.PostgresFixture fixture)
             email,
             body.GetProperty("setupToken").GetString(),
             body.GetProperty("setupRequired").GetBoolean(),
-            body.GetProperty("setupLink").GetString());
+            body.GetProperty("setupLink").GetString(),
+            body.GetProperty("setupPendingElsewhere").GetBoolean());
     }
 
     private static async Task<Owner> CreateOwnerAsync(HttpClient client)

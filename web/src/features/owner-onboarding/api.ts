@@ -29,6 +29,8 @@ export type StaffInvite = {
   setupToken: string | null;
   setupLink: string | null;
   setupExpiresAt: string | null;
+  /** True when the identity is already pending setup with another clinic: no code is issued here. */
+  setupPendingElsewhere: boolean;
 };
 
 export async function listStaff(

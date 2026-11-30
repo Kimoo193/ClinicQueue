@@ -24,7 +24,8 @@ public sealed record InviteReceptionistResult(
     bool SetupRequired = false,
     string? SetupToken = null,
     string? SetupLink = null,
-    DateTime? SetupExpiresAt = null);
+    DateTime? SetupExpiresAt = null,
+    bool SetupPendingElsewhere = false);
 
 public sealed record ReceptionistMembershipDto(
     Guid MembershipId,
@@ -78,13 +79,16 @@ public interface IRevokeReceptionistHandler
 public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 {
     private readonly IAppDbContext _db;
+    private readonly IPrivilegedDbContext _privileged;
     private readonly IAuditWriter _audit;
 
     public InviteReceptionistHandler(
         IAppDbContext db,
+        IPrivilegedDbContext privileged,
         IAuditWriter audit)
     {
         _db = db;
+        _privileged = privileged;
         _audit = audit;
     }
 
@@ -125,7 +129,12 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
             _db.Users.Add(user);
         }
 
-        (string Raw, DateTime ExpiresAt)? setup = string.IsNullOrEmpty(user.PasswordHash)
+        // A passwordless identity that already belongs to another clinic never gets a code for this clinic:
+        // whoever completes setup controls the identity, which would expose the first clinic's data.
+        var needsSetup = string.IsNullOrEmpty(user.PasswordHash);
+        var sharedWithOtherClinic = needsSetup
+            && await StaffSetupTokens.HasOtherClinicMembershipAsync(_privileged, user.Id, command.ClinicId, cancellationToken);
+        (string Raw, DateTime ExpiresAt)? setup = needsSetup && !sharedWithOtherClinic
             ? StaffSetupTokens.Issue(user)
             : null;
 
@@ -152,7 +161,8 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
         return setup is { } issued
             ? new InviteReceptionistResult(
                 membership.Id, user.Id, name, true, issued.Raw, StaffSetupTokens.LinkPath(issued.Raw), issued.ExpiresAt)
-            : new InviteReceptionistResult(membership.Id, user.Id, name);
+            : new InviteReceptionistResult(
+                membership.Id, user.Id, name, SetupRequired: sharedWithOtherClinic, SetupPendingElsewhere: sharedWithOtherClinic);
     }
 }
 
@@ -197,11 +207,13 @@ public sealed class ListReceptionistsHandler : IListReceptionistsHandler
 public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
 {
     private readonly IAppDbContext _db;
+    private readonly IPrivilegedDbContext _privileged;
     private readonly IAuditWriter _audit;
 
-    public RevokeReceptionistHandler(IAppDbContext db, IAuditWriter audit)
+    public RevokeReceptionistHandler(IAppDbContext db, IPrivilegedDbContext privileged, IAuditWriter audit)
     {
         _db = db;
+        _privileged = privileged;
         _audit = audit;
     }
 
@@ -211,6 +223,7 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
     {
         StaffRoles.EnsureStaffRole(command.Role);
         var membership = await _db.ClinicMemberships
+            .Include(m => m.User)
             .FirstOrDefaultAsync(
                 m => m.Id == command.MembershipId
                      && m.ClinicId == command.ClinicId
@@ -224,6 +237,16 @@ public sealed class RevokeReceptionistHandler : IRevokeReceptionistHandler
         }
 
         membership.Status = MembershipStatus.Restricted;
+
+        // A revoked person who never finished setup must not be able to use their code, unless another
+        // clinic still has them as active staff (completion also re-checks an active staff membership).
+        var user = membership.User!;
+        if (string.IsNullOrEmpty(user.PasswordHash) && user.SetupTokenHash is not null
+            && !await StaffSetupTokens.HasOtherActiveStaffMembershipAsync(_privileged, user.Id, membership.Id, cancellationToken))
+        {
+            user.SetupTokenHash = null;
+            user.SetupTokenExpiresAt = null;
+        }
 
         _audit.Append(
             command.ClinicId,

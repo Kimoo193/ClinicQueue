@@ -139,7 +139,8 @@ public static class MembershipEndpoints
                     setupRequired = result.SetupRequired,
                     setupToken = result.SetupToken,
                     setupLink = result.SetupLink,
-                    setupExpiresAt = result.SetupExpiresAt
+                    setupExpiresAt = result.SetupExpiresAt,
+                    setupPendingElsewhere = result.SetupPendingElsewhere
                 });
         }
         catch (InvalidOperationException ex)

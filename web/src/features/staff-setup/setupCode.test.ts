@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { absoluteSetupLink, whatsappShareUrl } from "./setupCode";
+import { absoluteSetupLink, inviteNoticeKey, whatsappShareUrl } from "./setupCode";
+
+describe("inviteNoticeKey", () => {
+  it("picks the note matching the invite outcome", () => {
+    expect(inviteNoticeKey({ setupRequired: true, setupPendingElsewhere: false })).toBeNull();
+    expect(inviteNoticeKey({ setupRequired: false, setupPendingElsewhere: false })).toBe("staffSetup.existingAccount");
+    expect(inviteNoticeKey({ setupRequired: true, setupPendingElsewhere: true })).toBe("staffSetup.pendingElsewhere");
+  });
+});
 
 describe("setupCode helpers", () => {
   it("joins origin and relative setup path without double slashes", () => {

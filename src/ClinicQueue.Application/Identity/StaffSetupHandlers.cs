@@ -35,6 +35,29 @@ public static class StaffSetupTokens
         return (raw, expiresAt);
     }
 
+    /// <summary>
+    /// True when the identity holds a membership (any status) in a clinic other than <paramref name="clinicId"/>.
+    /// Memberships are under RLS, so this needs the BYPASSRLS context; only a boolean leaves it.
+    /// </summary>
+    internal static Task<bool> HasOtherClinicMembershipAsync(
+        IPrivilegedDbContext privileged,
+        Guid userId,
+        Guid clinicId,
+        CancellationToken cancellationToken) =>
+        privileged.ClinicMemberships.AnyAsync(m => m.UserId == userId && m.ClinicId != clinicId, cancellationToken);
+
+    internal static Task<bool> HasOtherActiveStaffMembershipAsync(
+        IPrivilegedDbContext privileged,
+        Guid userId,
+        Guid excludingMembershipId,
+        CancellationToken cancellationToken) =>
+        privileged.ClinicMemberships.AnyAsync(
+            m => m.UserId == userId
+                 && m.Id != excludingMembershipId
+                 && m.Status == MembershipStatus.Active
+                 && (m.Role == ClinicRole.Receptionist || m.Role == ClinicRole.Doctor),
+            cancellationToken);
+
     public static string LinkPath(string rawToken) => $"/setup?token={rawToken}";
 }
 
@@ -71,11 +94,13 @@ public interface ICompleteStaffSetupHandler
 public sealed class RegenerateStaffSetupCodeHandler : IRegenerateStaffSetupCodeHandler
 {
     private readonly IAppDbContext _db;
+    private readonly IPrivilegedDbContext _privileged;
     private readonly IAuditWriter _audit;
 
-    public RegenerateStaffSetupCodeHandler(IAppDbContext db, IAuditWriter audit)
+    public RegenerateStaffSetupCodeHandler(IAppDbContext db, IPrivilegedDbContext privileged, IAuditWriter audit)
     {
         _db = db;
+        _privileged = privileged;
         _audit = audit;
     }
 
@@ -102,6 +127,11 @@ public sealed class RegenerateStaffSetupCodeHandler : IRegenerateStaffSetupCodeH
         if (!string.IsNullOrEmpty(user.PasswordHash) || !user.HasAppAccess)
         {
             throw new InvalidOperationException("This staff member has already completed setup.");
+        }
+
+        if (await StaffSetupTokens.HasOtherClinicMembershipAsync(_privileged, user.Id, command.ClinicId, cancellationToken))
+        {
+            throw new InvalidOperationException("A setup code cannot be issued for this account.");
         }
 
         var (raw, expiresAt) = StaffSetupTokens.Issue(user);
@@ -164,7 +194,10 @@ public sealed class CompleteStaffSetupHandler : ICompleteStaffSetupHandler
                         && u.SetupTokenHash == hash
                         && u.SetupTokenExpiresAt > now
                         && u.PasswordHash == null
-                        && u.HasAppAccess)
+                        && u.HasAppAccess
+                        && _db.ClinicMemberships.Any(m => m.UserId == u.Id
+                                                          && m.Status == MembershipStatus.Active
+                                                          && (m.Role == ClinicRole.Receptionist || m.Role == ClinicRole.Doctor)))
             .ExecuteUpdateAsync(
                 s => s.SetProperty(u => u.PasswordHash, passwordHash)
                     .SetProperty(u => u.SetupTokenHash, (string?)null)

@@ -21,6 +21,7 @@ import {
 } from "@/features/owner-onboarding/api";
 import { FinishSetupBanner } from "@/features/owner-onboarding/FinishSetupBanner";
 import { SetupCodeCard } from "@/features/staff-setup/SetupCodeCard";
+import { inviteNoticeKey } from "@/features/staff-setup/setupCode";
 
 import {
   getAbsenceRateReport,
@@ -86,7 +87,8 @@ export function OwnerReportsPage() {
       inviteStaff(clinicId, "receptionists", { email: inviteEmail, name: inviteName }),
     onSuccess: async (invite) => {
       setActionError(null);
-      setNotice(invite.setupRequired ? null : t("staffSetup.existingAccount"));
+      const noticeKey = inviteNoticeKey(invite);
+      setNotice(noticeKey ? t(noticeKey) : null);
       setIssuedCode(
         invite.setupRequired && invite.setupToken && invite.setupLink && invite.setupExpiresAt
           ? {

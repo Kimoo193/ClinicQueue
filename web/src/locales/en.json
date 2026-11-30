@@ -941,6 +941,7 @@
       "submit": "Set password and continue",
       "submitting": "Saving…",
       "failed": "Could not complete setup."
-    }
+    },
+    "pendingElsewhere": "This person's account setup is pending with the clinic that invited them first. Once they finish, they can sign in here too."
   }
 }
