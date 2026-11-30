@@ -12,16 +12,21 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
+import {
+  inviteStaff,
+  listStaff,
+  regenerateSetupCode,
+  revokeStaff,
+  type StaffSetupCode,
+} from "@/features/owner-onboarding/api";
 import { FinishSetupBanner } from "@/features/owner-onboarding/FinishSetupBanner";
+import { SetupCodeCard } from "@/features/staff-setup/SetupCodeCard";
 
 import {
   getAbsenceRateReport,
   getPeakHoursReport,
   getRevenueReport,
   getVolumeReport,
-  inviteReceptionist,
-  listReceptionists,
-  revokeReceptionist,
 } from "./api";
 
 function peakDayLabel(day: string, t: (key: string) => string): string {
@@ -42,6 +47,8 @@ export function OwnerReportsPage() {
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteName, setInviteName] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [issuedCode, setIssuedCode] = useState<{ label: string; code: StaffSetupCode } | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<{
     membershipId: string;
     label: string;
@@ -71,14 +78,27 @@ export function OwnerReportsPage() {
 
   const staffQuery = useQuery({
     queryKey: ["owner-staff", clinicId],
-    queryFn: () => listReceptionists(clinicId),
+    queryFn: () => listStaff(clinicId, "receptionists"),
   });
 
   const inviteMutation = useMutation({
     mutationFn: () =>
-      inviteReceptionist(clinicId, { email: inviteEmail, name: inviteName }),
-    onSuccess: async () => {
+      inviteStaff(clinicId, "receptionists", { email: inviteEmail, name: inviteName }),
+    onSuccess: async (invite) => {
       setActionError(null);
+      setNotice(invite.setupRequired ? null : t("staffSetup.existingAccount"));
+      setIssuedCode(
+        invite.setupRequired && invite.setupToken && invite.setupLink && invite.setupExpiresAt
+          ? {
+              label: inviteEmail,
+              code: {
+                setupToken: invite.setupToken,
+                setupLink: invite.setupLink,
+                setupExpiresAt: invite.setupExpiresAt,
+              },
+            }
+          : null,
+      );
       setInviteEmail("");
       setInviteName("");
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
@@ -88,11 +108,24 @@ export function OwnerReportsPage() {
 
   const revokeMutation = useMutation({
     mutationFn: (membershipId: string) =>
-      revokeReceptionist(clinicId, membershipId),
+      revokeStaff(clinicId, "receptionists", membershipId),
     onSuccess: async () => {
       setActionError(null);
       setRevokeTarget(null);
       await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
+    },
+    onError: (error: Error) => { setActionError(error.message); },
+  });
+
+  const regenerateMutation = useMutation({
+    mutationFn: (row: { membershipId: string; label: string }) =>
+      regenerateSetupCode(clinicId, "receptionists", row.membershipId).then((code) => ({
+        label: row.label,
+        code,
+      })),
+    onSuccess: (result) => {
+      setActionError(null);
+      setIssuedCode(result);
     },
     onError: (error: Error) => { setActionError(error.message); },
   });
@@ -407,6 +440,20 @@ export function OwnerReportsPage() {
             </Button>
           </form>
 
+          {notice ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {notice}
+            </p>
+          ) : null}
+
+          {issuedCode ? (
+            <SetupCodeCard
+              staffLabel={issuedCode.label}
+              code={issuedCode.code}
+              onDismiss={() => { setIssuedCode(null); }}
+            />
+          ) : null}
+
           {staffQuery.isLoading ? (
             <p className="cq-status">{t("ownerReports.loading")}</p>
           ) : staffQuery.isError ? (
@@ -430,8 +477,25 @@ export function OwnerReportsPage() {
                       {t(`ownerReports.staffStatus.${row.status}`, {
                         defaultValue: row.status,
                       })}
+                      {row.setupPending ? ` · ${t("staffSetup.pending")}` : ""}
                     </p>
                   </div>
+                  {row.status === "Active" && row.setupPending ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={regenerateMutation.isPending}
+                      onClick={() => {
+                        regenerateMutation.mutate({
+                          membershipId: row.membershipId,
+                          label: row.emailOrPhone,
+                        });
+                      }}
+                    >
+                      {t("staffSetup.regenerate")}
+                    </Button>
+                  ) : null}
                   {row.status === "Active" ? (
                     <Button
                       type="button"

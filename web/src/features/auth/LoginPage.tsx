@@ -15,6 +15,7 @@ export function LoginPage() {
 
   const preselectedClinicId = searchParams.get("clinicId") ?? undefined;
   const returnTo = searchParams.get("returnTo") ?? undefined;
+  const setupDone = searchParams.get("setup") === "done";
 
   const [emailOrPhone, setEmailOrPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -61,6 +62,11 @@ export function LoginPage() {
       </header>
 
       <form onSubmit={(e) => void onSubmit(e)} className="cq-section gap-4">
+        {setupDone ? (
+          <p className="text-sm text-muted-foreground" role="status">
+            {t("staffSetup.loginNotice")}
+          </p>
+        ) : null}
         <label className="cq-label">
           <span>{t("auth.emailOrPhone")}</span>
           <input

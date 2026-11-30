@@ -15,35 +15,6 @@ export type RevenueReport = {
   depositRevenue: number;
 };
 
-export type ReceptionistMembership = {
-  membershipId: string;
-  userId: string;
-  emailOrPhone: string;
-  status: string;
-  createdAt: string;
-};
-
-function csrfToken(): string | undefined {
-  if (typeof document === "undefined") {
-    return undefined;
-  }
-  const match = document.cookie
-    .split("; ")
-    .find((row) => row.startsWith("cq_csrf="));
-  return match ? decodeURIComponent(match.slice("cq_csrf=".length)) : undefined;
-}
-
-function jsonHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  const csrf = csrfToken();
-  if (csrf) {
-    headers["X-CSRF-Token"] = csrf;
-  }
-  return headers;
-}
-
 async function parseError(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { detail?: string; title?: string };
@@ -108,51 +79,4 @@ export async function getRevenueReport(
   );
   if (!response.ok) throw new Error(await parseError(response));
   return (await response.json()) as RevenueReport;
-}
-
-export async function listReceptionists(
-  clinicId: string,
-): Promise<ReceptionistMembership[]> {
-  const response = await fetch(
-    `/api/v1/clinics/${clinicId}/memberships/receptionists`,
-    { credentials: "include" },
-  );
-  if (!response.ok) throw new Error(await parseError(response));
-  return (await response.json()) as ReceptionistMembership[];
-}
-
-export async function inviteReceptionist(
-  clinicId: string,
-  payload: { email: string; name: string },
-): Promise<{ membershipId: string; userId: string; name: string }> {
-  const response = await fetch(
-    `/api/v1/clinics/${clinicId}/memberships/receptionists`,
-    {
-      method: "POST",
-      credentials: "include",
-      headers: jsonHeaders(),
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!response.ok) throw new Error(await parseError(response));
-  return (await response.json()) as {
-    membershipId: string;
-    userId: string;
-    name: string;
-  };
-}
-
-export async function revokeReceptionist(
-  clinicId: string,
-  membershipId: string,
-): Promise<void> {
-  const response = await fetch(
-    `/api/v1/clinics/${clinicId}/memberships/receptionists/${membershipId}`,
-    {
-      method: "DELETE",
-      credentials: "include",
-      headers: jsonHeaders(),
-    },
-  );
-  if (!response.ok) throw new Error(await parseError(response));
 }

@@ -72,6 +72,22 @@ async function readProblemCode(response: Response): Promise<string | undefined> 
   }
 }
 
+/** Complete an invited staff account with the owner's one-time setup code. */
+export async function staffSetupRequest(
+  token: string,
+  password: string,
+  acceptTerms: boolean,
+): Promise<void> {
+  const response = await apiFetch("/api/v1/auth/staff-setup", {
+    method: "POST",
+    skipUnauthorizedHandler: true,
+    body: JSON.stringify({ token, password, acceptTerms, termsVersion: TERMS_VERSION }),
+  });
+  if (!response.ok) {
+    throw new Error(await parseError(response));
+  }
+}
+
 export async function acceptTermsRequest(): Promise<void> {
   const response = await apiFetch("/api/v1/auth/accept-terms", {
     method: "POST",

@@ -51,7 +51,55 @@ public static class MembershipEndpoints
             .RequireAuthorization(Policies.ClinicOwner)
             .WithName("RevokeDoctor");
 
+        group.MapPost("/clinics/{clinicId:guid}/memberships/receptionists/{membershipId:guid}/setup-code",
+                (Guid clinicId, Guid membershipId, HttpContext http, IRegenerateStaffSetupCodeHandler h, CancellationToken ct) =>
+                    RegenerateSetupCodeAsync(ClinicRole.Receptionist, clinicId, membershipId, http, h, ct))
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("RegenerateReceptionistSetupCode");
+
+        group.MapPost("/clinics/{clinicId:guid}/memberships/doctors/{membershipId:guid}/setup-code",
+                (Guid clinicId, Guid membershipId, HttpContext http, IRegenerateStaffSetupCodeHandler h, CancellationToken ct) =>
+                    RegenerateSetupCodeAsync(ClinicRole.Doctor, clinicId, membershipId, http, h, ct))
+            .RequireAuthorization(Policies.ClinicOwner)
+            .WithName("RegenerateDoctorSetupCode");
+
         return group;
+    }
+
+    private static async Task<IResult> RegenerateSetupCodeAsync(
+        ClinicRole role,
+        Guid clinicId,
+        Guid membershipId,
+        HttpContext httpContext,
+        IRegenerateStaffSetupCodeHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var access = EnsureOwnerAccess(httpContext, clinicId);
+        if (access.Error is not null)
+        {
+            return access.Error;
+        }
+
+        try
+        {
+            var result = await handler.HandleAsync(
+                new RegenerateStaffSetupCodeCommand(clinicId, access.UserId!.Value, membershipId, role),
+                cancellationToken);
+            return Results.Ok(new
+            {
+                setupToken = result.SetupToken,
+                setupLink = result.SetupLink,
+                setupExpiresAt = result.ExpiresAt
+            });
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+        {
+            return Results.NotFound();
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+        }
     }
 
     private static async Task<IResult> InviteAsync(
@@ -83,7 +131,16 @@ public static class MembershipEndpoints
 
             return Results.Created(
                 $"/api/v1/clinics/{clinicId}/memberships/{result.MembershipId}",
-                new { membershipId = result.MembershipId, userId = result.UserId, name = result.Name });
+                new
+                {
+                    membershipId = result.MembershipId,
+                    userId = result.UserId,
+                    name = result.Name,
+                    setupRequired = result.SetupRequired,
+                    setupToken = result.SetupToken,
+                    setupLink = result.SetupLink,
+                    setupExpiresAt = result.SetupExpiresAt
+                });
         }
         catch (InvalidOperationException ex)
         {
@@ -111,7 +168,8 @@ public static class MembershipEndpoints
             userId = r.UserId,
             emailOrPhone = r.EmailOrPhone,
             status = r.Status,
-            createdAt = r.CreatedAt
+            createdAt = r.CreatedAt,
+            setupPending = r.SetupPending
         }));
     }
 

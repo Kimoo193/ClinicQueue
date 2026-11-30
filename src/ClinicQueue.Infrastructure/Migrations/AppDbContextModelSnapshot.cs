@@ -366,6 +366,13 @@ namespace ClinicQueue.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTime?>("SetupTokenExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SetupTokenHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
                     b.Property<DateTime?>("TermsAcceptedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -382,6 +389,8 @@ namespace ClinicQueue.Infrastructure.Migrations
 
                     b.HasIndex("EmailOrPhone")
                         .IsUnique();
+
+                    b.HasIndex("SetupTokenHash");
 
                     b.ToTable("users", (string)null);
                 });

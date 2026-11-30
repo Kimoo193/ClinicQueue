@@ -57,6 +57,12 @@ public static class AuthEndpoints
             .WithName("ClaimAccount")
             .WithSummary("Complete an in-clinic claim: set password and enable app access");
 
+        auth.MapPost("/staff-setup", StaffSetupAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(Middleware.RateLimitingPolicies.Login)
+            .WithName("StaffSetup")
+            .WithSummary("Complete an invited staff account with the one-time setup code: set password, accept terms");
+
         auth.MapPost("/accept-terms", AcceptTermsAsync)
             .RequireAuthorization()
             .WithName("AcceptTerms")
@@ -116,6 +122,31 @@ public static class AuthEndpoints
 
     /// <summary>Machine-readable ProblemDetails <c>code</c> on a register 409 when the phone has a reception-created record.</summary>
     public const string OfflineRecordExistsCode = "offline_record_exists";
+
+    private static async Task<IResult> StaffSetupAsync(
+        StaffSetupRequest request,
+        IValidator<StaffSetupRequest> validator,
+        ICompleteStaffSetupHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        try
+        {
+            await handler.HandleAsync(
+                new CompleteStaffSetupCommand(request.Token, request.Password, request.TermsVersion!),
+                cancellationToken);
+            return Results.NoContent();
+        }
+        catch (InvalidStaffSetupException ex)
+        {
+            return Results.Problem(title: ex.Message, detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+    }
 
     private static async Task<IResult> MeAsync(
         HttpContext httpContext,

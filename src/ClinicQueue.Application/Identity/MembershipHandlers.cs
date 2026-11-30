@@ -13,14 +13,26 @@ public sealed record InviteReceptionistCommand(
     string Name,
     ClinicRole Role = ClinicRole.Receptionist);
 
-public sealed record InviteReceptionistResult(Guid MembershipId, Guid UserId, string Name);
+/// <summary>
+/// <see cref="SetupToken"/>/<see cref="SetupLink"/>/<see cref="SetupExpiresAt"/> are present only when
+/// <see cref="SetupRequired"/> is true (new or never-set-password user); they are shown to the owner once.
+/// </summary>
+public sealed record InviteReceptionistResult(
+    Guid MembershipId,
+    Guid UserId,
+    string Name,
+    bool SetupRequired = false,
+    string? SetupToken = null,
+    string? SetupLink = null,
+    DateTime? SetupExpiresAt = null);
 
 public sealed record ReceptionistMembershipDto(
     Guid MembershipId,
     Guid UserId,
     string EmailOrPhone,
     string Status,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    bool SetupPending = false);
 
 public sealed record RevokeReceptionistCommand(
     Guid ClinicId,
@@ -66,16 +78,13 @@ public interface IRevokeReceptionistHandler
 public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 {
     private readonly IAppDbContext _db;
-    private readonly IPasswordHasher _passwordHasher;
     private readonly IAuditWriter _audit;
 
     public InviteReceptionistHandler(
         IAppDbContext db,
-        IPasswordHasher passwordHasher,
         IAuditWriter audit)
     {
         _db = db;
-        _passwordHasher = passwordHasher;
         _audit = audit;
     }
 
@@ -91,27 +100,34 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
         }
 
         var user = await _db.Users.FirstOrDefaultAsync(u => u.EmailOrPhone == email, cancellationToken);
-        if (user is null)
+        if (user is not null)
         {
-            user = new User
+            var existing = await _db.ClinicMemberships.AsNoTracking()
+                .AnyAsync(
+                    m => m.ClinicId == command.ClinicId
+                         && m.UserId == user.Id
+                         && m.Role == command.Role,
+                    cancellationToken);
+            if (existing)
             {
-                EmailOrPhone = email,
-                PasswordHash = _passwordHasher.Hash(Guid.NewGuid().ToString("N") + "Aa1!")
-            };
+                throw new InvalidOperationException($"This user is already a {command.Role.ToString().ToLowerInvariant()} for the clinic.");
+            }
+
+            if (!user.HasAppAccess)
+            {
+                throw new InvalidOperationException("This identity is a clinic-created patient record and cannot be invited as staff.");
+            }
+        }
+        else
+        {
+            // No password until the invitee completes setup with the one-time code; login rejects a null hash.
+            user = new User { EmailOrPhone = email };
             _db.Users.Add(user);
-            await _db.SaveChangesAsync(cancellationToken);
         }
 
-        var existing = await _db.ClinicMemberships.AsNoTracking()
-            .AnyAsync(
-                m => m.ClinicId == command.ClinicId
-                     && m.UserId == user.Id
-                     && m.Role == command.Role,
-                cancellationToken);
-        if (existing)
-        {
-            throw new InvalidOperationException($"This user is already a {command.Role.ToString().ToLowerInvariant()} for the clinic.");
-        }
+        (string Raw, DateTime ExpiresAt)? setup = string.IsNullOrEmpty(user.PasswordHash)
+            ? StaffSetupTokens.Issue(user)
+            : null;
 
         var membership = new ClinicMembership
         {
@@ -132,7 +148,11 @@ public sealed class InviteReceptionistHandler : IInviteReceptionistHandler
 
         await _db.SaveChangesAsync(cancellationToken);
 
-        return new InviteReceptionistResult(membership.Id, user.Id, command.Name.Trim());
+        var name = command.Name.Trim();
+        return setup is { } issued
+            ? new InviteReceptionistResult(
+                membership.Id, user.Id, name, true, issued.Raw, StaffSetupTokens.LinkPath(issued.Raw), issued.ExpiresAt)
+            : new InviteReceptionistResult(membership.Id, user.Id, name);
     }
 }
 
@@ -167,7 +187,8 @@ public sealed class ListReceptionistsHandler : IListReceptionistsHandler
                 m.UserId,
                 m.User!.EmailOrPhone,
                 m.Status.ToString(),
-                m.CreatedAt))
+                m.CreatedAt,
+                m.User.PasswordHash == null && m.User.HasAppAccess))
             .Take(100)
             .ToListAsync(cancellationToken);
     }
