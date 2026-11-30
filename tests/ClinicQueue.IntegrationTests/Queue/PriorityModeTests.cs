@@ -156,7 +156,7 @@ public sealed class PriorityModeTests(Infrastructure.PostgresFixture fixture)
         await db.Database.MigrateAsync();
         var (clinicId, patient, membershipId, receptionistId) = await SeedClinicAsync(
             db, PriorityMode.NormalOnly);
-        var onBehalf = new OnBehalfBookingHandler(CreateBookingHandler(db), db);
+        var onBehalf = new OnBehalfBookingHandler(CreateBookingHandler(db), db, new EfAuditWriter(db));
 
         var act = async () => await onBehalf.HandleAsync(new OnBehalfBookingCommand(
             clinicId, receptionistId, membershipId, ClinicToday(),

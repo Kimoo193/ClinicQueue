@@ -6,8 +6,14 @@ import { Button } from "@/components/ui/button";
 import { useAuth, useActiveClinic } from "@/features/auth/AuthProvider";
 import { clinicName as resolveClinicName } from "@/features/auth/roleHome";
 import { todayInClinicTimezone } from "@/lib/datetime";
+import {
+  bookingAvailability,
+  WEEK_DAY_KEYS,
+  type ClinicWorkingHours,
+} from "@/lib/workingHours";
 
 import {
+  BookingError,
   cancelAppointment,
   createAppointment,
   getBookingPolicy,
@@ -24,6 +30,35 @@ const RELATIONSHIPS = ["Child", "Spouse", "Parent", "Sibling", "Other"] as const
 type Props = {
   clinicTimezone?: string;
 };
+
+const CLOSED_CODES = ["clinic_closed", "clinic_closed_now"] as const;
+
+function isClosedCode(code: string | undefined): code is (typeof CLOSED_CODES)[number] {
+  return CLOSED_CODES.some((c) => c === code);
+}
+
+function WorkingHoursList({ hours }: { hours: ClinicWorkingHours }) {
+  const { t } = useTranslation();
+  return (
+    <ul className="cq-list-plain text-sm" aria-label={t("patientBookings.hoursTitle")}>
+      {WEEK_DAY_KEYS.map((day) => {
+        const entry = hours[day];
+        return (
+          <li key={day} className="flex flex-wrap gap-2 py-0.5">
+            <span className="w-24 font-medium">{t(`onboarding.days.${day}`)}</span>
+            {entry ? (
+              <span dir="ltr">
+                {entry.open} – {entry.close}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">{t("patientBookings.hoursClosed")}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 function appointmentType(appt: PatientAppointment): "Normal" | "Urgent" {
   return appt.type === "Urgent" ? "Urgent" : "Normal";
@@ -89,6 +124,12 @@ export function PatientBookingsPage({
 
   const showUrgentRequest =
     policyQuery.data?.priorityMode === "RequestWithApproval";
+  const workingHours = policyQuery.data?.workingHours ?? null;
+  const availability = bookingAvailability(
+    workingHours,
+    policyQuery.data?.timezone ?? clinicTimezone,
+  );
+  const clinicClosed = availability !== "open";
 
   const cancelMutation = useMutation({
     mutationFn: cancelAppointment,
@@ -123,7 +164,13 @@ export function PatientBookingsPage({
       );
       await queryClient.invalidateQueries({ queryKey: ["patient-bookings"] });
     },
-    onError: (error: Error) => { setFormError(error.message); },
+    onError: (error: Error) => {
+      setFormError(
+        error instanceof BookingError && isClosedCode(error.code)
+          ? t(`patientBookings.errors.${error.code}`)
+          : error.message,
+      );
+    },
   });
 
   const clinicLabel = (
@@ -202,6 +249,12 @@ export function PatientBookingsPage({
   const onBook = (event: SyntheticEvent) => {
     event.preventDefault();
     setBookSuccess(null);
+    if (clinicClosed) {
+      setFormError(
+        t(availability === "closedNow" ? "patientBookings.errors.clinic_closed_now" : "patientBookings.errors.clinic_closed"),
+      );
+      return;
+    }
     if (!bookForSelf && !selectedDependentId) {
       setFormError(t("patientBookings.selectDependent"));
       return;
@@ -216,7 +269,7 @@ export function PatientBookingsPage({
     }
     bookMutation.mutate({
       clinicId,
-      day: todayInClinicTimezone(clinicTimezone),
+      day: todayInClinicTimezone(policyQuery.data?.timezone ?? clinicTimezone),
       method,
       possibleUrgentFlag: possibleUrgent,
       dependentId: bookForSelf ? undefined : selectedDependentId,
@@ -269,6 +322,23 @@ export function PatientBookingsPage({
         <p className="cq-callout-info mb-3" role="note">
           {t("patientBookings.fr022Short")}
         </p>
+        {workingHours ? (
+          <details className="mb-3 text-sm">
+            <summary className="cursor-pointer font-medium">
+              {t("patientBookings.hoursTitle")}
+            </summary>
+            <WorkingHoursList hours={workingHours} />
+          </details>
+        ) : null}
+        {clinicClosed ? (
+          <p className="cq-alert mb-3" role="alert">
+            {t(
+              availability === "closedNow"
+                ? "patientBookings.errors.clinic_closed_now"
+                : "patientBookings.errors.clinic_closed",
+            )}
+          </p>
+        ) : null}
         <form onSubmit={onBook} className="flex flex-col gap-3">
           <fieldset className="flex flex-col gap-2">
             <legend className="text-sm font-medium">
@@ -391,7 +461,9 @@ export function PatientBookingsPage({
           <Button
             type="submit"
             disabled={
-              bookMutation.isPending || (bookForSelf && hasActiveSelfBooking)
+              bookMutation.isPending ||
+              clinicClosed ||
+              (bookForSelf && hasActiveSelfBooking)
             }
           >
             {bookMutation.isPending

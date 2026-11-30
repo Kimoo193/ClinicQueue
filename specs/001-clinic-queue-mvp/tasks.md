@@ -362,7 +362,7 @@ corresponding parts of the base spec.
 - [X] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
 - [ ] T116 **Go-live blocker:** invited staff (receptionist/doctor) get a random password and there is no set-password / reset flow, so real staff cannot log in (demo accounts work only because the seeder sets passwords)
 - [ ] T117 Choose and wire a real SMS provider for phone OTP (Twilio or a local Egyptian provider); until then OTP returns 503 in Production. Send SMS via the outbox/background job, not inside the request (removes latency + timing difference)
-- [ ] T118 Working hours are stored (`Clinic.WorkingHoursJson`) but nothing enforces them in booking — decide if MVP needs enforcement
+- [x] T118 Working hours are stored (`Clinic.WorkingHoursJson`) but nothing enforces them in booking — decide if MVP needs enforcement
 - [ ] T119 Clinic logo is a URL field only — add upload (or accept URL-only for MVP)
 - [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step (note: `render.yaml` currently sets `Database__ApplyMigrationsOnStartup=true` in Production — must be turned off, golden rule #8), no demo seed, uptime alert active
 - [X] T108 Call next auto-completes the patient currently Inside (decided 2026-11-29) — fixes E2E S1

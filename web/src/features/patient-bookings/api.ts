@@ -1,4 +1,9 @@
 import { asString } from "../../lib/coerce";
+import {
+  parseClinicWorkingHours,
+  type ClinicWorkingHours,
+} from "../../lib/workingHours";
+
 export type PatientAppointment = {
   appointmentId: string;
   clinicId: string;
@@ -31,9 +36,27 @@ export type PriorityMode =
   | "RequestWithApproval"
   | "ReceptionOnly";
 
+export type BookingPolicy = {
+  priorityMode: PriorityMode;
+  timezone: string;
+  /** Open days only; `null` when the clinic has not configured hours (always bookable). */
+  workingHours: ClinicWorkingHours | null;
+};
+
+/** API error carrying the machine-readable ProblemDetails `code` extension (e.g. `clinic_closed`). */
+export class BookingError extends Error {
+  readonly code: string | undefined;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "BookingError";
+    this.code = code;
+  }
+}
+
 export async function getBookingPolicy(
   clinicId: string,
-): Promise<{ priorityMode: PriorityMode }> {
+): Promise<BookingPolicy> {
   const response = await fetch(`/api/v1/clinics/${clinicId}/booking-policy`, {
     credentials: "include",
   });
@@ -46,6 +69,8 @@ export async function getBookingPolicy(
       body.priorityMode ?? body.PriorityMode,
       "RequestWithApproval",
     ) as PriorityMode,
+    timezone: asString(body.timezone, "Africa/Cairo"),
+    workingHours: parseClinicWorkingHours(body.workingHours),
   };
 }
 
@@ -146,6 +171,22 @@ export async function registerDependent(payload: {
   };
 }
 
+async function parseBookingError(response: Response): Promise<BookingError> {
+  try {
+    const body = (await response.json()) as {
+      detail?: string;
+      title?: string;
+      code?: string;
+    };
+    return new BookingError(
+      body.detail ?? body.title ?? response.statusText,
+      body.code,
+    );
+  } catch {
+    return new BookingError(response.statusText);
+  }
+}
+
 export async function createAppointment(payload: {
   clinicId: string;
   day: string;
@@ -161,7 +202,7 @@ export async function createAppointment(payload: {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(await parseError(response));
+    throw await parseBookingError(response);
   }
   return (await response.json()) as {
     appointmentId: string;

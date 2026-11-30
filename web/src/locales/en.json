@@ -148,6 +148,7 @@
     "previewTitle": "Queue states preview (dev)"
   },
   "reception": {
+    "outsideHoursNotice": "You are outside the clinic's working hours. You can still book and check in patients; bookings made now are noted in the audit log.",
     "title": "Reception queue console",
     "subtitle": "Confirm arrivals, call next, book on behalf, and insert urgent cases.",
     "queue": "Today's queue",
@@ -267,6 +268,12 @@
     "admin": "Admin"
   },
   "patientBookings": {
+    "hoursTitle": "Working hours",
+    "hoursClosed": "Closed",
+    "errors": {
+      "clinic_closed": "The clinic is closed today, so booking is not available for this day. See the working hours above.",
+      "clinic_closed_now": "Today's working hours are over, so booking is not available right now. You can book on the next working day."
+    },
     "title": "Manage your bookings",
     "subtitle": "Book a visit, track temporary numbers, and manage dependents — your real queue number comes at arrival.",
     "searchTitle": "Find a clinic",

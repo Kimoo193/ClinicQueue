@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<IAuditService, AuditService>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddScoped<INotificationDispatcher, NotificationDispatcher>();
         services.AddScoped<INotificationChannel, SignalRNotificationChannel>();
         services.AddScoped<INotificationChannel, WebPushNotificationChannel>();

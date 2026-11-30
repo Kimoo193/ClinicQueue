@@ -153,6 +153,14 @@ public static class BookingEndpoints
                 detail = "An active appointment already exists for this patient on the requested day."
             });
         }
+        catch (ClinicClosedException ex)
+        {
+            return Results.Problem(
+                title: "Clinic closed",
+                detail: ex.Message,
+                statusCode: StatusCodes.Status400BadRequest,
+                extensions: new Dictionary<string, object?> { ["code"] = ex.Code });
+        }
         catch (UrgencyRequestRejectedException ex)
         {
             return Results.Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);

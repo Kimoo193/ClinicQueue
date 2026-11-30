@@ -1,4 +1,6 @@
+using System.Text.Json;
 using ClinicQueue.Application.Abstractions;
+using ClinicQueue.Application.Platform;
 using ClinicQueue.Application.Queue.Numbering;
 using ClinicQueue.Domain.Identity;
 using ClinicQueue.Domain.Queue;
@@ -26,11 +28,19 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
 {
     private readonly ICreateAppointmentHandler _create;
     private readonly IAppDbContext _db;
+    private readonly IAuditWriter _audit;
+    private readonly TimeProvider _time;
 
-    public OnBehalfBookingHandler(ICreateAppointmentHandler create, IAppDbContext db)
+    public OnBehalfBookingHandler(
+        ICreateAppointmentHandler create,
+        IAppDbContext db,
+        IAuditWriter audit,
+        TimeProvider? timeProvider = null)
     {
         _create = create;
         _db = db;
+        _audit = audit;
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<CreateAppointmentResult> HandleAsync(
@@ -51,6 +61,12 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
             throw new InvalidOperationException("Booking is restricted for this patient.");
         }
 
+        var clinic = await _db.Clinics.AsNoTracking()
+            .FirstAsync(c => c.Id == command.ClinicId, cancellationToken);
+
+        // Reception can always serve people: working hours are not enforced, only audited.
+        var outsideWorkingHours = IsOutsideWorkingHours(clinic);
+
         // Book as the patient (patient-of-record + BookedByUserId = patient) so list/me works.
         var created = await _create.HandleAsync(
             new CreateAppointmentCommand(
@@ -59,13 +75,26 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
                 command.Day,
                 command.Method,
                 PossibleUrgentFlag: false,
-                DependentId: null),
+                DependentId: null,
+                EnforceWorkingHours: false),
             cancellationToken);
+
+        _audit.Append(
+            command.ClinicId,
+            command.ReceptionistUserId,
+            "OnBehalfBooking",
+            nameof(Appointment),
+            created.AppointmentId,
+            JsonSerializer.Serialize(new
+            {
+                day = command.Day.ToString("yyyy-MM-dd"),
+                method = command.Method.ToString(),
+                outsideWorkingHours
+            }, AuditJson));
+        await _db.SaveChangesAsync(cancellationToken);
 
         if (command.Type == AppointmentType.Urgent)
         {
-            var clinic = await _db.Clinics.AsNoTracking()
-                .FirstAsync(c => c.Id == command.ClinicId, cancellationToken);
             var appointment = await _db.Appointments
                 .FirstAsync(a => a.Id == created.AppointmentId, cancellationToken);
             UrgencyWorkflow.ApplyReceptionUrgentAssignment(
@@ -77,6 +106,16 @@ public sealed class OnBehalfBookingHandler : IOnBehalfBookingHandler
         }
 
         return created;
+    }
+
+    private static readonly JsonSerializerOptions AuditJson =
+        new(JsonSerializerDefaults.Web);
+
+    private bool IsOutsideWorkingHours(Clinic clinic)
+    {
+        var hours = ClinicWorkingHours.Parse(clinic.WorkingHoursJson);
+        var localNow = ClinicClock.LocalNow(clinic.Timezone, _time.GetUtcNow().UtcDateTime);
+        return !hours.IsWithinHours(localNow);
     }
 }
 
