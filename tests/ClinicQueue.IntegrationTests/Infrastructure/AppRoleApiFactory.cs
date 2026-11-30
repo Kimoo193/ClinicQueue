@@ -21,6 +21,15 @@ public sealed class AppRoleApiFactory(PostgresFixture fixture) : WebApplicationF
 {
     public const string SigningKey = "integration-test-signing-key-32chars!!";
 
+    static AppRoleApiFactory()
+    {
+        // Every test host otherwise registers inotify watchers for appsettings*.json
+        // (reloadOnChange). Linux caps inotify instances per user (128 by default), so a full run
+        // exhausted it and later hosts failed to start with "inotify instances ... reached".
+        // Tests never reload configuration, so turn the file watching off.
+        Environment.SetEnvironmentVariable("DOTNET_hostBuilder:reloadConfigOnChange", "false");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
