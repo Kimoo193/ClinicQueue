@@ -1,3 +1,4 @@
+using ClinicQueue.Domain.Common;
 using ClinicQueue.Domain.Identity;
 using ClinicQueue.Domain.Medical;
 using ClinicQueue.Domain.Notifications;
@@ -27,6 +28,8 @@ public interface IAppDbContext
     DbSet<Prescription> Prescriptions { get; }
     DbSet<ClinicExportJob> ClinicExportJobs { get; }
     DbSet<Rating> Ratings { get; }
+    DbSet<AuditLog> AuditLogs { get; }
+    DbSet<PhoneVerification> PhoneVerifications { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

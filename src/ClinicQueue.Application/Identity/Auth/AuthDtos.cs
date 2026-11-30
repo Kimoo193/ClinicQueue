@@ -31,12 +31,21 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
     public RegisterRequestValidator()
     {
         RuleFor(x => x.EmailOrPhone).NotEmpty().MaximumLength(320);
-        RuleFor(x => x.Password)
+        this.RequireNewPassword(x => x.Password);
+        this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
+    }
+}
+
+public static class PasswordRules
+{
+    /// <summary>Single source of truth for the password policy on every "set a password" request.</summary>
+    public static void RequireNewPassword<T>(
+        this AbstractValidator<T> validator,
+        System.Linq.Expressions.Expression<Func<T, string>> password) =>
+        validator.RuleFor(password)
             .NotEmpty()
             .MinimumLength(8)
             .MaximumLength(128);
-        this.RequireAcceptance(x => x.AcceptTerms, x => x.TermsVersion);
-    }
 }
 
 public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>

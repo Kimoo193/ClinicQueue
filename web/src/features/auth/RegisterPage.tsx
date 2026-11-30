@@ -5,6 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 import { useAuth } from "./AuthProvider";
+import { RegisterError } from "./api";
+import { TermsCheckbox } from "./TermsCheckbox";
 
 export function RegisterPage() {
   const { t } = useTranslation();
@@ -18,6 +20,7 @@ export function RegisterPage() {
   const [password, setPassword] = useState("");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [offlineRecordExists, setOfflineRecordExists] = useState(false);
   const [pending, setPending] = useState(false);
 
   const onSubmit = async (event: SyntheticEvent) => {
@@ -27,6 +30,7 @@ export function RegisterPage() {
       return;
     }
     setError(null);
+    setOfflineRecordExists(false);
     setPending(true);
     try {
       await register(emailOrPhone, password, preselectedClinicId, acceptTerms);
@@ -41,6 +45,10 @@ export function RegisterPage() {
       }
       void navigate(result.homePath, { replace: true });
     } catch (err) {
+      if (err instanceof RegisterError && err.code === "offline_record_exists") {
+        setOfflineRecordExists(true);
+        return;
+      }
       setError(err instanceof Error ? err.message : t("auth.registerFailed"));
     } finally {
       setPending(false);
@@ -81,38 +89,19 @@ export function RegisterPage() {
         </label>
         <p className="text-xs text-muted-foreground">{t("auth.passwordHint")}</p>
 
-        <div className="cq-check items-start">
-          <input
-            id="accept-terms"
-            type="checkbox"
-            checked={acceptTerms}
-            onChange={(e) => { setAcceptTerms(e.target.checked); }}
-            aria-required="true"
-            className="mt-0.5"
-          />
-          <label htmlFor="accept-terms">
-            {t("auth.acceptTermsPrefix")}{" "}
+        <TermsCheckbox id="accept-terms" checked={acceptTerms} onChange={setAcceptTerms} />
+
+        {offlineRecordExists ? (
+          <p className="cq-alert" role="alert">
+            {t("auth.offlineRecordExists")}{" "}
             <Link
-              to="/terms"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${t("auth.termsLink")} ${t("auth.acceptTermsNewTab")}`}
+              to={`/activate?phone=${encodeURIComponent(emailOrPhone.trim())}`}
               className="text-primary underline-offset-2 hover:underline"
             >
-              {t("auth.termsLink")}
-            </Link>{" "}
-            {t("auth.acceptTermsAnd")}{" "}
-            <Link
-              to="/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${t("auth.privacyLink")} ${t("auth.acceptTermsNewTab")}`}
-              className="text-primary underline-offset-2 hover:underline"
-            >
-              {t("auth.privacyLink")}
+              {t("auth.offlineRecordVerifyLink")}
             </Link>
-          </label>
-        </div>
+          </p>
+        ) : null}
 
         {error ? (
           <p className="cq-alert" role="alert">

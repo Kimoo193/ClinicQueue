@@ -88,7 +88,9 @@
     "privacyLink": "Privacy Policy",
     "acceptTermsAnd": "and",
     "acceptTermsNewTab": "(opens in a new tab)",
-    "acceptTermsRequired": "You must accept the Terms of Service and Privacy Policy to create an account."
+    "acceptTermsRequired": "You must accept the Terms of Service and Privacy Policy to create an account.",
+    "offlineRecordExists": "This phone number already has a record created by a clinic.",
+    "offlineRecordVerifyLink": "Verify your phone to activate your account"
   },
   "patientQueue": {
     "title": "Your place in line",
@@ -825,5 +827,24 @@
         }
       ]
     }
+  },
+  "activate": {
+    "title": "Activate your account",
+    "subtitle": "A clinic already created a record for you. Verify your phone number to set a password and use the app.",
+    "phoneLabel": "Phone number",
+    "sendCode": "Send code",
+    "sending": "Sending…",
+    "codeSentNotice": "If this number has a clinic-created record, we sent a 6-digit code by SMS. It is valid for 10 minutes.",
+    "codeLabel": "Verification code",
+    "passwordLabel": "New password",
+    "submit": "Activate account",
+    "submitting": "Activating…",
+    "resend": "Send a new code",
+    "changePhone": "Use a different number",
+    "invalidCode": "Invalid or expired code.",
+    "unavailable": "SMS verification is not available right now. Please ask reception to help you activate your account.",
+    "requestFailed": "Could not send the code. Try again in a moment.",
+    "completeFailed": "Could not activate the account. Check the details and try again.",
+    "hasAccount": "Already activated?"
   }
 }
