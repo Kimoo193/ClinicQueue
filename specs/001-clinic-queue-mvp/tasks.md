@@ -352,12 +352,12 @@ corresponding parts of the base spec.
 - [X] T111 **Security blocker (high):** a clinic must not activate/claim an offline identity that also belongs to another clinic (cross-tenant account takeover via `activate-access`)
 - [X] T112 **Security blocker (medium):** consultation drafts must not persist in `localStorage`; user-scoped `sessionStorage`, purged on sign-out and clinic switch (keeps FR-133)
 - [X] T101 Add web lint, typecheck, unit tests and Playwright E2E to CI (`.github/workflows/ci.yml` runs only `dotnet test`)
-- [ ] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
+- [X] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
 - [X] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
 - [X] T113 Fix `npm audit` vulnerabilities in web dependencies
 - [ ] T114 Phone OTP self-activation for offline patients (decided 2026-11-29: build now) — fixes the multi-clinic dead end left by T111; SMS provider still to be chosen
 - [X] T104 Privacy Policy + Terms (health data) shown and accepted at registration
-- [ ] T105 Exception tracking (Sentry or equivalent) for API and web — merged; PHI-redaction hardening in progress
+- [X] T105 Exception tracking (Sentry, optional via DSN) for API and web, with PHI redaction (exception text, breadcrumbs, tracing off)
 - [ ] T106 New-clinic onboarding wizard: profile + branding, working hours + queue rules, invite staff, QR + share link (decided 2026-11-29)
 - [ ] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
 - [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step, no demo seed, uptime alert active
