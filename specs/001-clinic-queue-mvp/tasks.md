@@ -355,15 +355,16 @@ corresponding parts of the base spec.
 - [X] T102 Clear the existing web ESLint debt (~209 errors) so lint can gate CI
 - [X] T103 Upgrade vulnerable packages: `Microsoft.AspNetCore.SignalR.StackExchangeRedis` 10.0.9 (high), `MessagePack` 2.5.301 (moderate), `SSH.NET` 2025.1.0 (tests, high)
 - [X] T113 Fix `npm audit` vulnerabilities in web dependencies
-- [X] T114 Phone OTP self-activation for offline patients (decided 2026-11-29: build now) — fixes the multi-clinic dead end left by T111; SMS provider still to be chosen
+- [X] T114 Phone OTP self-activation for offline patients (decided 2026-11-29: build now) — **removed by T120** (no-SMS decision, 2026-11-30)
 - [X] T104 Privacy Policy + Terms (health data) shown and accepted at registration
 - [X] T105 Exception tracking (Sentry, optional via DSN) for API and web, with PHI redaction (exception text, breadcrumbs, tracing off)
 - [X] T106 New-clinic onboarding wizard: profile + branding, working hours + queue rules, invite staff, QR + share link (decided 2026-11-29)
 - [X] T115 Terms acceptance for clinic owners (clinic sign-up) and staff accounts, plus a re-accept gate for future terms versions (gap found in T104; built with T106)
-- [ ] T116 **Go-live blocker:** invited staff (receptionist/doctor) get a random password and there is no set-password / reset flow, so real staff cannot log in (demo accounts work only because the seeder sets passwords)
-- [ ] T117 Choose and wire a real SMS provider for phone OTP (Twilio or a local Egyptian provider); until then OTP returns 503 in Production. Send SMS via the outbox/background job, not inside the request (removes latency + timing difference)
-- [x] T118 Working hours are stored (`Clinic.WorkingHoursJson`) but nothing enforces them in booking — decide if MVP needs enforcement
-- [ ] T119 Clinic logo is a URL field only — add upload (or accept URL-only for MVP)
+- [X] T116 **Go-live blocker:** invited staff could not log in (random password, no set-password flow). Fixed with redeemable staff invitation codes bound to (clinic, role): the owner hands the code/link over (WhatsApp, in person); the holder creates an account or joins with an existing one. Invites no longer match users by email/phone (prevents cross-clinic account pre-hijacking)
+- [X] T117 ~~Choose and wire an SMS provider~~ — **dropped** (2026-11-30): product decision, no SMS anywhere in the project
+- [X] T118 Working hours enforced for patient bookings (`clinic_closed` / `clinic_closed_now`); reception on-behalf bookings are never blocked but audited with `outsideWorkingHours`; hours exposed on the booking-policy endpoint
+- [X] T119 Clinic logo — **URL-only accepted for MVP** (2026-11-30); upload deferred to Phase 2 file storage
+- [X] T120 Remove SMS + phone-OTP self-activation (no-SMS decision): code, endpoints, `/activate` page, config removed; `RemovePhoneVerification` migration drops the table
 - [ ] T107 (hosting decision deferred) Production go-live for the first clinic: migrations applied as a reviewed step (note: `render.yaml` currently sets `Database__ApplyMigrationsOnStartup=true` in Production — must be turned off, golden rule #8), no demo seed, uptime alert active
 - [X] T108 Call next auto-completes the patient currently Inside (decided 2026-11-29) — fixes E2E S1
 - [X] T109 Fix E2E S3 (also fails on master): test reads the reception page before the queue finishes loading — wait for the queue table, then assert the Urgent row
