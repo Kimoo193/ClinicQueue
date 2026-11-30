@@ -18,6 +18,7 @@ function auth(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
     register: vi.fn(),
     logout: vi.fn(),
     switchClinic: vi.fn(),
+    acceptTerms: vi.fn(),
     ...overrides,
   };
 }
