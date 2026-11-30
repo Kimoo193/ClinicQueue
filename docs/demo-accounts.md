@@ -100,3 +100,13 @@ What it shows, per account:
 
 - `patient4`'s "my appointments" call returns `[]`. That's not a bug: the appointment was booked *on their behalf* by reception (a phone-deposit booking), so it belongs to `BookedByUserId=reception`, not the patient. It's visible in the reception `today` list instead (temp number 12, status `Booked`). This is the seeded scenario for the arrival-confirmation flow.
 - Re-running `./scripts/seed-demo.sh` wipes and rebuilds all of the above (matched by email domain `@clinic.test` / `@seed.local` and `admin@clinicqueue.app`) — safe to run repeatedly.
+
+## Real staff (receptionists and doctors) join with an invitation code
+
+Demo accounts have seeded passwords. Real staff join through a redeemable **invitation code**; the API never matches staff to accounts by email or phone, so nobody can pre-claim someone else's identifier.
+
+1. The owner creates an invitation (onboarding wizard "Invite your team" step, or Reports > Staff): `POST /api/v1/clinics/{id}/memberships/receptionists|doctors` with an optional `{ "name" }` label. No user and no membership are created. The response returns the raw `code`, a `link` (`/join-staff?code=...`) and `expiresAt` (72 hours) **once**; only the code's SHA-256 hash is stored and it is never logged. The UI offers Copy and WhatsApp share.
+2. The owner hands the code to the right person (WhatsApp, in person). Whoever holds the code gets the membership.
+3. The person opens `/join-staff?code=...`. Signed in: "Join <clinic> as <role>" (`POST /api/v1/staff-invitations/redeem`, authenticated). Not signed in: create an account with email or phone, password and Terms (`POST /api/v1/auth/staff-invitations/redeem-new`), or sign in first and return to the page. If the email or phone is already registered (including a reception-created patient record) the response is 409: sign in and redeem, or pick a different identifier for the staff login.
+4. Redemption is a single atomic conditional update plus the membership insert in one transaction, so a code works exactly once. Every code failure returns "Invalid or expired invitation code".
+5. The owner can list pending invitations (`GET /api/v1/clinics/{id}/staff-invitations`), revoke one (`DELETE .../staff-invitations/{invitationId}`) or re-issue it (`POST .../reissue`, revokes the old code and returns a new one). `GET /api/v1/staff-invitations/preview?code=` returns only the clinic name and role for a valid code.

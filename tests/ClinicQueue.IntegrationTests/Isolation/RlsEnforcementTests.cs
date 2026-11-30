@@ -39,6 +39,7 @@ public sealed class RlsEnforcementTests(Infrastructure.PostgresFixture fixture)
         "prescriptions",
         "clinic_export_jobs",
         "ratings",
+        "staff_invitations",
     };
 
     private AppDbContext OwnerContext()
@@ -255,6 +256,14 @@ public sealed class RlsEnforcementTests(Infrastructure.PostgresFixture fixture)
             Endpoint = $"https://push.test/{Guid.NewGuid():N}",
             P256dh = "p",
             Auth = "a",
+        });
+        db.StaffInvitations.Add(new StaffInvitation
+        {
+            ClinicId = clinicId,
+            Role = ClinicRole.Receptionist,
+            CodeHash = Guid.NewGuid().ToString("N"),
+            ExpiresAt = DateTime.UtcNow.AddHours(72),
+            CreatedByUserId = user.Id,
         });
         db.ClinicExportJobs.Add(new ClinicExportJob
         {

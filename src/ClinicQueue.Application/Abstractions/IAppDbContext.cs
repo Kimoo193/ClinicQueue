@@ -17,6 +17,7 @@ public interface IAppDbContext
     DbSet<User> Users { get; }
     DbSet<Clinic> Clinics { get; }
     DbSet<ClinicMembership> ClinicMemberships { get; }
+    DbSet<StaffInvitation> StaffInvitations { get; }
     DbSet<Subscription> Subscriptions { get; }
     DbSet<Dependent> Dependents { get; }
     DbSet<QueueSession> QueueSessions { get; }

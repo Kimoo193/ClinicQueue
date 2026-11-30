@@ -121,27 +121,6 @@ export async function listReceptionists(
   return (await response.json()) as ReceptionistMembership[];
 }
 
-export async function inviteReceptionist(
-  clinicId: string,
-  payload: { email: string; name: string },
-): Promise<{ membershipId: string; userId: string; name: string }> {
-  const response = await fetch(
-    `/api/v1/clinics/${clinicId}/memberships/receptionists`,
-    {
-      method: "POST",
-      credentials: "include",
-      headers: jsonHeaders(),
-      body: JSON.stringify(payload),
-    },
-  );
-  if (!response.ok) throw new Error(await parseError(response));
-  return (await response.json()) as {
-    membershipId: string;
-    userId: string;
-    name: string;
-  };
-}
-
 export async function revokeReceptionist(
   clinicId: string,
   membershipId: string,

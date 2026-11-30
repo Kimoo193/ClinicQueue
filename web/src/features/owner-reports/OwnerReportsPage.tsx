@@ -4,7 +4,6 @@ import {
   useId,
   useRef,
   useState,
-  type SyntheticEvent,
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,13 +12,13 @@ import { Button } from "@/components/ui/button";
 import { useActiveClinic } from "@/features/auth/AuthProvider";
 import { DoctorConsolePage } from "@/features/doctor-console/DoctorConsolePage";
 import { FinishSetupBanner } from "@/features/owner-onboarding/FinishSetupBanner";
+import { StaffInvitationsPanel } from "@/features/staff-invitations/StaffInvitationsPanel";
 
 import {
   getAbsenceRateReport,
   getPeakHoursReport,
   getRevenueReport,
   getVolumeReport,
-  inviteReceptionist,
   listReceptionists,
   revokeReceptionist,
 } from "./api";
@@ -40,8 +39,6 @@ export function OwnerReportsPage() {
   // Weekly by default: a full date range at daily granularity is dozens of rows and buries the
   // summary callouts (busiest day, absence rate, revenue) below a long scroll on first load.
   const [period, setPeriod] = useState<"daily" | "weekly" | "monthly">("weekly");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteName, setInviteName] = useState("");
   const [revokeTarget, setRevokeTarget] = useState<{
     membershipId: string;
     label: string;
@@ -74,18 +71,6 @@ export function OwnerReportsPage() {
     queryFn: () => listReceptionists(clinicId),
   });
 
-  const inviteMutation = useMutation({
-    mutationFn: () =>
-      inviteReceptionist(clinicId, { email: inviteEmail, name: inviteName }),
-    onSuccess: async () => {
-      setActionError(null);
-      setInviteEmail("");
-      setInviteName("");
-      await queryClient.invalidateQueries({ queryKey: ["owner-staff"] });
-    },
-    onError: (error: Error) => { setActionError(error.message); },
-  });
-
   const revokeMutation = useMutation({
     mutationFn: (membershipId: string) =>
       revokeReceptionist(clinicId, membershipId),
@@ -96,11 +81,6 @@ export function OwnerReportsPage() {
     },
     onError: (error: Error) => { setActionError(error.message); },
   });
-
-  const onInvite = (event: SyntheticEvent) => {
-    event.preventDefault();
-    inviteMutation.mutate();
-  };
 
   const reportsLoading =
     volumeQuery.isLoading ||
@@ -375,37 +355,7 @@ export function OwnerReportsPage() {
             {t("ownerReports.staffHint")}
           </p>
 
-          <form
-            className="flex flex-col gap-3 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-end"
-            onSubmit={onInvite}
-          >
-            <label className="cq-label min-w-[12rem] flex-1">
-              <span>{t("ownerReports.inviteEmail")}</span>
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={inviteEmail}
-                onChange={(e) => { setInviteEmail(e.target.value); }}
-                className="cq-field"
-              />
-            </label>
-            <label className="cq-label min-w-[10rem] flex-1">
-              <span>{t("ownerReports.inviteName")}</span>
-              <input
-                required
-                autoComplete="name"
-                value={inviteName}
-                onChange={(e) => { setInviteName(e.target.value); }}
-                className="cq-field"
-              />
-            </label>
-            <Button type="submit" disabled={inviteMutation.isPending}>
-              {inviteMutation.isPending
-                ? t("ownerReports.inviting")
-                : t("ownerReports.invite")}
-            </Button>
-          </form>
+          <StaffInvitationsPanel clinicId={clinicId} kind="receptionists" />
 
           {staffQuery.isLoading ? (
             <p className="cq-status">{t("ownerReports.loading")}</p>

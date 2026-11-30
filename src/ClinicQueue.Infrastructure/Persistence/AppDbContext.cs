@@ -28,6 +28,7 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<Clinic> Clinics => Set<Clinic>();
     public DbSet<ClinicMembership> ClinicMemberships => Set<ClinicMembership>();
+    public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
     public DbSet<Subscription> Subscriptions => Set<Subscription>();
     public DbSet<Dependent> Dependents => Set<Dependent>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -73,6 +74,7 @@ public class AppDbContext : DbContext, IAppDbContext
         ConfigureUser(modelBuilder);
         ConfigureClinic(modelBuilder);
         ConfigureClinicMembership(modelBuilder);
+        ConfigureStaffInvitation(modelBuilder);
         ConfigureSubscription(modelBuilder);
         ConfigureDependent(modelBuilder);
         ConfigureRefreshToken(modelBuilder);
@@ -155,6 +157,19 @@ public class AppDbContext : DbContext, IAppDbContext
         e.HasIndex(x => new { x.ClinicId, x.UserId, x.Role }).IsUnique();
         e.HasOne(x => x.User).WithMany(u => u.Memberships).HasForeignKey(x => x.UserId);
         e.HasOne(x => x.Clinic).WithMany(c => c.Memberships).HasForeignKey(x => x.ClinicId);
+        ConfigureRowVersion(e);
+    }
+
+    private static void ConfigureStaffInvitation(ModelBuilder modelBuilder)
+    {
+        var e = modelBuilder.Entity<StaffInvitation>();
+        e.ToTable("staff_invitations");
+        e.HasKey(x => x.Id);
+        e.HasIndex(x => x.CodeHash).IsUnique();
+        e.HasIndex(x => x.ClinicId);
+        e.Property(x => x.CodeHash).HasMaxLength(128).IsRequired();
+        e.Property(x => x.DisplayName).HasMaxLength(200);
+        e.HasOne<Clinic>().WithMany().HasForeignKey(x => x.ClinicId);
         ConfigureRowVersion(e);
     }
 

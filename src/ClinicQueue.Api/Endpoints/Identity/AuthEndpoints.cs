@@ -57,6 +57,12 @@ public static class AuthEndpoints
             .WithName("ClaimAccount")
             .WithSummary("Complete an in-clinic claim: set password and enable app access");
 
+        auth.MapPost("/staff-invitations/redeem-new", RedeemNewStaffInvitationAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(Middleware.RateLimitingPolicies.Login)
+            .WithName("RedeemNewStaffInvitation")
+            .WithSummary("Create a staff account with an invitation code: sets password, accepts terms, joins the clinic");
+
         auth.MapPost("/accept-terms", AcceptTermsAsync)
             .RequireAuthorization()
             .WithName("AcceptTerms")
@@ -116,6 +122,39 @@ public static class AuthEndpoints
 
     /// <summary>Machine-readable ProblemDetails <c>code</c> on a register 409 when the phone has a reception-created record.</summary>
     public const string OfflineRecordExistsCode = "offline_record_exists";
+
+    private static async Task<IResult> RedeemNewStaffInvitationAsync(
+        RedeemNewStaffInvitationRequest request,
+        IValidator<RedeemNewStaffInvitationRequest> validator,
+        IRedeemNewStaffInvitationHandler handler,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return Results.ValidationProblem(validation.ToDictionary());
+        }
+
+        try
+        {
+            var redeemed = await handler.HandleAsync(
+                new RedeemNewStaffInvitationCommand(request.Code, request.EmailOrPhone, request.Password, request.TermsVersion!),
+                cancellationToken);
+            return Results.Created("/api/v1/auth/me", new { userId = redeemed.UserId, clinicId = redeemed.ClinicId, role = redeemed.Role });
+        }
+        catch (InvalidStaffInvitationException ex)
+        {
+            return Results.Problem(title: ex.Message, detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
+        }
+        catch (StaffIdentifierTakenException ex)
+        {
+            return Results.Problem(
+                title: "Already registered",
+                detail: ex.Message,
+                statusCode: StatusCodes.Status409Conflict,
+                extensions: new Dictionary<string, object?> { ["code"] = "identifier_exists" });
+        }
+    }
 
     private static async Task<IResult> MeAsync(
         HttpContext httpContext,

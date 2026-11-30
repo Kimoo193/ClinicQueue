@@ -114,7 +114,13 @@ public static class DependencyInjection
         services.AddScoped<IClinicReportsHandler, ClinicReportsHandler>();
         services.AddScoped<ISubmitRatingHandler, SubmitRatingHandler>();
         services.AddScoped<IGetClinicRatingHandler, GetClinicRatingHandler>();
-        services.AddScoped<IInviteReceptionistHandler, InviteReceptionistHandler>();
+        services.AddScoped<ICreateStaffInvitationHandler, CreateStaffInvitationHandler>();
+        services.AddScoped<IListStaffInvitationsHandler, ListStaffInvitationsHandler>();
+        services.AddScoped<IRevokeStaffInvitationHandler, RevokeStaffInvitationHandler>();
+        services.AddScoped<IReissueStaffInvitationHandler, ReissueStaffInvitationHandler>();
+        services.AddScoped<IRedeemNewStaffInvitationHandler, RedeemNewStaffInvitationHandler>();
+        services.AddScoped<IRedeemStaffInvitationHandler, RedeemStaffInvitationHandler>();
+        services.AddScoped<IPreviewStaffInvitationHandler, PreviewStaffInvitationHandler>();
         services.AddScoped<IListReceptionistsHandler, ListReceptionistsHandler>();
         services.AddScoped<IRevokeReceptionistHandler, RevokeReceptionistHandler>();
         services.AddScoped<ICountAheadService, CountAheadService>();
